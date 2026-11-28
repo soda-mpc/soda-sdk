@@ -187,6 +187,9 @@ func stringToBlock(s string) ([]byte, error) {
 	if !success {
 		return nil, fmt.Errorf("failed to convert string to big.Int")
 	}
+	if bi.Sign() < 0 {
+		return nil, fmt.Errorf("input number must be non-negative")
+	}
 
 	// Convert big.Int to bytes and ensure it is exactly 16 bytes
 	dataBytes := bi.Bytes()
