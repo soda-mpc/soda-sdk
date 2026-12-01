@@ -241,18 +241,23 @@ class TestMpcHelper(unittest.TestCase):
     def test_encrypt_to_user_result_typed_data(self):
         """The evaluators' signature over an encrypt-to-user reply.
 
-        The vector is the one bubble's engine and sequencer tests are pinned to: two handles, a user, a
-        ciphertext of each width, on chain 421614. All three must produce the same digest.
+        The shared vector is the one the js/ and ts/ suites read, and bubble's engine and sequencer tests are
+        pinned to: two handles, a user, a ciphertext of each width. All of them must produce the same digest.
         """
-        handles = [b"\x11" * BYTES32_SIZE, b"\x22" * BYTES32_SIZE]
-        user = b"\x66" * ADDRESS_SIZE
-        ciphertexts = [b"\xaa" * CT_SIZE, b"\xbb" * (2 * CT_SIZE)]
-        chain_id = 421614
-        expected_message = bytes.fromhex(
-            "1901"
-            "dd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22"   # domain separator
-            "880afefcd575a02903fa02f59ab2d0cc34d188971d8225b17ae12f7a9f13d2e3")  # struct hash
-        expected_digest = bytes.fromhex("055d689ab2956def2e830be32a3182957ad24514be4c86639603979c1a404f65")
+        vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "encryptToUserResult.json")
+        with open(vector_path) as f:
+            v = json.load(f)
+
+        def from_hex(value):
+            return bytes.fromhex(value[2:])
+
+        handles = [from_hex(handle) for handle in v["handles"]]
+        user = from_hex(v["user"])
+        ciphertexts = [from_hex(ciphertext) for ciphertext in v["ciphertexts"]]
+        chain_id = v["chainId"]
+        # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        expected_message = b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"])
+        expected_digest = from_hex(v["digest"])
 
         typed_data = build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id)
         message = eip712_signed_message(typed_data)

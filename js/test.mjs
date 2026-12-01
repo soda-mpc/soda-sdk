@@ -19,6 +19,7 @@ import { BLOCK_SIZE, ADDRESS_SIZE, HEX_BASE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE }
 // Where the shared vectors live, relative to this suite's working directory.
 const VECTORS_PATH = '../testVectors/signerCounting.json';
 const GRANT_VECTOR_PATH = '../testVectors/transientInsertGrant.json';
+const RESULT_VECTOR_PATH = '../testVectors/encryptToUserResult.json';
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import fs from 'fs';
@@ -255,18 +256,19 @@ describe('Crypto Tests', () => {
         );
     });
 
-    // The evaluators' signature over an encrypt-to-user reply. The vector is the one bubble's engine and
-    // sequencer tests and the Python and TypeScript SDKs are pinned to: two handles, a user, a ciphertext of
-    // each width, on chain 421614. All of them must produce the same digest.
+    // The evaluators' signature over an encrypt-to-user reply. The shared vector is the one the ts/ and python/
+    // suites read, and bubble's engine and sequencer tests are pinned to: two handles, a user, a ciphertext of
+    // each width. All of them must produce the same digest.
     it('should build the encrypt-to-user result the evaluators sign', () => {
-        const handles = [Buffer.alloc(32, 0x11), Buffer.alloc(32, 0x22)];
-        const user = Buffer.alloc(ADDRESS_SIZE, 0x66);
-        const ciphertexts = [Buffer.alloc(CT_SIZE, 0xaa), Buffer.alloc(2 * CT_SIZE, 0xbb)];
-        const chainId = 421614;
-        const expectedMessage = '1901'
-            + 'dd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22'  // domain separator
-            + '880afefcd575a02903fa02f59ab2d0cc34d188971d8225b17ae12f7a9f13d2e3'; // struct hash
-        const expectedDigest = '055d689ab2956def2e830be32a3182957ad24514be4c86639603979c1a404f65';
+        const v = JSON.parse(fs.readFileSync(RESULT_VECTOR_PATH, 'utf8'));
+        const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
+        const handles = v.handles.map(fromHex);
+        const user = fromHex(v.user);
+        const ciphertexts = v.ciphertexts.map(fromHex);
+        const chainId = v.chainId;
+        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        const expectedMessage = '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2);
+        const expectedDigest = v.digest.slice(2);
 
         const message = eip712SignedMessage(buildEncryptToUserResultTypedData(handles, user, ciphertexts, chainId));
         assert.strictEqual(message.toString('hex'), expectedMessage);
