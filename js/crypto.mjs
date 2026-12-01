@@ -306,7 +306,7 @@ export function buildEncryptToUserResultTypedData(handles, user, ciphertexts, ch
     // A missing chainId would not fail later: the domain is hashed without the field, and the message would
     // bind no chain. A string is refused too, so the chain is always given as a number.
     if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
-        throw new Error("chainId must be a non-negative safe integer");
+        throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
     }
     if (ciphertexts.length !== handles.length) {
         throw new Error(`${handles.length} handles but ${ciphertexts.length} ciphertexts`);
