@@ -233,7 +233,8 @@ def _handles_as_bytes32_hex(handles):
     """Return the handles, each an int or exactly 32 bytes, as the hex strings of an EIP-712 bytes32[]."""
     handle_values = []
     for i, handle in enumerate(handles):
-        if isinstance(handle, int):
+        # A bool is an int in Python, and is not a handle
+        if isinstance(handle, int) and not isinstance(handle, bool):
             if not 0 <= handle < 2 ** (BYTES32_SIZE * 8):
                 raise ValueError(f"handles[{i}] does not fit in bytes32 (must be 0 <= x < 2**{BYTES32_SIZE * 8})")
             handle = handle.to_bytes(BYTES32_SIZE, byteorder="big")

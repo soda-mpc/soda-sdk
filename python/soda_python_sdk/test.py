@@ -286,6 +286,12 @@ class TestMpcHelper(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xbb" * (CT_SIZE + 1)], chain_id)
 
+        # A bool is an int in Python, and is not a handle, in the request or in the result
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([True, handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_typed_data([False], owner=None, chain_id=chain_id)
+
         # A chain that is missing or not a number is refused when the typed data is built
         for bad_chain_id in (None, "421614", -1, 1.5, True):
             with self.subTest(chain_id=bad_chain_id):
