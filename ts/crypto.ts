@@ -327,6 +327,52 @@ export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | n
     };
 }
 
+/**
+ * Builds EIP-712 typed data for an encrypt-to-user result: what the evaluators sign over the reply.
+ *
+ * It is bubble's request domain, like buildEncryptToUserTypedData, on the chain the request named, so `chainId`
+ * must be the chainId of the request this is the reply to. `user` is the address the ciphertexts are encrypted
+ * to: the sender of the request, the account that signed it. `handles` are the handles of the request and
+ * `ciphertexts` the outputs of the reply, one per handle and in the same order, each 32 bytes for a value of up
+ * to 128 bits or 64 bytes for a wider one.
+ *
+ * Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
+ * BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
+ * EIP712::encryptToUserResultStructHash in the engine.
+ *
+ * To check the evaluators' signatures, pass eip712SignedMessage of this typed data to verifySignatures.
+ */
+export function buildEncryptToUserResultTypedData(handles: Buffer[], user: Buffer, ciphertexts: Buffer[], chainId: number) {
+    if (ciphertexts.length !== handles.length) {
+        throw new Error(`${handles.length} handles but ${ciphertexts.length} ciphertexts`);
+    }
+
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            EncryptToUserResult: [
+                { name: "handles", type: "bytes32[]" },
+                { name: "user", type: "address" },
+                { name: "ciphertexts", type: "bytes[]" },
+            ],
+        },
+        primaryType: "EncryptToUserResult",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
+            user: ethers.getAddress(hexOfSize(user, ADDRESS_SIZE, "user")),
+            ciphertexts: ciphertexts.map((ciphertext, i) => {
+                const hex = ethers.hexlify(ciphertext);
+                const size = ethers.dataLength(hex);
+                if (size !== CT_SIZE && size !== 2 * CT_SIZE) {
+                    throw new Error(`ciphertexts[${i}] must be ${CT_SIZE} or ${2 * CT_SIZE} bytes, got ${size}`);
+                }
+                return hex;
+            }),
+        },
+    };
+}
+
 function buildTransientInsertEIP712DomainTypes() {
     // Same name and version as buildEIP712Domain, but the grant is verified on-chain by GCACL,
     // so the domain also binds the verifying contract.
@@ -447,6 +493,7 @@ export function buildBurnNoteTypedData(xCiphertext: Buffer, qCiphertext: Buffer,
 export type EIP712TypedData =
     | ReturnType<typeof buildOnboardUserTypedData>
     | ReturnType<typeof buildEncryptToUserTypedData> | ReturnType<typeof buildBurnNoteTypedData>
+    | ReturnType<typeof buildEncryptToUserResultTypedData>
     | ReturnType<typeof buildTransientInsertPermissionTypedData>;
 
 /**
@@ -480,6 +527,19 @@ export function recoverAddressFromEIP712Signature(
         typedData.message,
         sigHex,
     );
+}
+
+/**
+ * Returns the bytes whose keccak256 is the EIP-712 digest of the typed data:
+ * 0x19 0x01 || domain separator || struct hash.
+ *
+ * The evaluators sign keccak256 of this message, and verifySignatures hashes the message it is given the same
+ * way, so this is the message to pass it for a result the evaluators sign as typed data.
+ */
+export function eip712SignedMessage(typedData: EIP712TypedData): Buffer {
+    const types = typedData.types as Record<string, Array<{ name: string; type: string }>>;
+    const messageTypes = { [typedData.primaryType]: types[typedData.primaryType] };
+    return Buffer.from(ethers.getBytes(ethers.TypedDataEncoder.encode(typedData.domain, messageTypes, typedData.message)));
 }
 
 /**

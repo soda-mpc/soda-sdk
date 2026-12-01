@@ -4,8 +4,8 @@ import tempfile
 import os
 import copy
 from Crypto.Random import get_random_bytes
-from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature
-from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
+from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
+from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
 from eth_keys import keys
 from eth_utils import keccak
 from web3 import Account
@@ -237,6 +237,54 @@ class TestMpcHelper(unittest.TestCase):
             recover_address_from_eip712_signature(tampered_handle, signature),
             account.address,
         )
+
+    def test_encrypt_to_user_result_typed_data(self):
+        """The evaluators' signature over an encrypt-to-user reply.
+
+        The vector is the one bubble's engine and sequencer tests are pinned to: two handles, a user, a
+        ciphertext of each width, on chain 421614. All three must produce the same digest.
+        """
+        handles = [b"\x11" * BYTES32_SIZE, b"\x22" * BYTES32_SIZE]
+        user = b"\x66" * ADDRESS_SIZE
+        ciphertexts = [b"\xaa" * CT_SIZE, b"\xbb" * (2 * CT_SIZE)]
+        chain_id = 421614
+        expected_message = bytes.fromhex(
+            "1901"
+            "dd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22"   # domain separator
+            "880afefcd575a02903fa02f59ab2d0cc34d188971d8225b17ae12f7a9f13d2e3")  # struct hash
+        expected_digest = bytes.fromhex("055d689ab2956def2e830be32a3182957ad24514be4c86639603979c1a404f65")
+
+        typed_data = build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id)
+        message = eip712_signed_message(typed_data)
+        self.assertEqual(message, expected_message)
+        self.assertEqual(keccak(message), expected_digest)
+
+        # The evaluators sign keccak256 of the message, which is what verify_signatures recovers the signers
+        # from: one evaluator, with its operator and Soda instances.
+        privkeys = [keys.PrivateKey(bytes([i + 1] * KEY_SIZE)) for i in range(2)]
+        signers = [key.public_key.to_checksum_address() for key in privkeys]
+        signatures = [key.sign_msg_hash(keccak(message)).to_bytes() for key in privkeys]
+        self.assertTrue(verify_signatures(message, signatures, signers, 1, 1))
+
+        # The same signatures do not verify for another user, another chain, another ciphertext, or the
+        # handles and ciphertexts outside the typed data.
+        other_user = build_encrypt_to_user_result_typed_data(handles, b"\x77" * ADDRESS_SIZE, ciphertexts, chain_id)
+        other_chain = build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id + 1)
+        other_ciphertext = build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xcc" * CT_SIZE], chain_id)
+        for name, other in (("user", other_user), ("chain", other_chain), ("ciphertext", other_ciphertext)):
+            with self.subTest(other=name):
+                self.assertFalse(verify_signatures(eip712_signed_message(other), signatures, signers, 1, 1))
+        self.assertFalse(verify_signatures(b"".join(handles) + b"".join(ciphertexts), signatures, signers, 1, 1))
+
+        # Splitting the same ciphertext bytes differently between the handles is a different message
+        resplit = build_encrypt_to_user_result_typed_data(
+            handles, user, [b"\xaa" * CT_SIZE + b"\xbb" * CT_SIZE, b"\xbb" * CT_SIZE], chain_id)
+        self.assertNotEqual(eip712_signed_message(resplit), message)
+
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, user, ciphertexts[:1], chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xbb" * (CT_SIZE + 1)], chain_id)
 
     def test_recover_address_from_eip712_signature_transient_insert(self):
         key = generate_ECDSA_private_key()

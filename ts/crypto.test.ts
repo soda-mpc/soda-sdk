@@ -7,7 +7,8 @@ import {
     generateECDSAPrivateKey, generateRSAKeyPair, getFuncSig, HEX_BASE, prepareIT, prepareMessage, signIT, prepareIT256, writeBigUInt256BE, CT_SIZE,
     verifySignatures, extractSignatureComponents, KEY_SIZE, SIGNATURE_SIZE,
     loadAesKey, writeAesKey, signEIP712, buildOnboardUserTypedData, buildEncryptToUserTypedData,
-    buildTransientInsertPermissionTypedData, buildBurnNoteTypedData, recoverAddressFromEIP712Signature
+    buildTransientInsertPermissionTypedData, buildBurnNoteTypedData, recoverAddressFromEIP712Signature,
+    buildEncryptToUserResultTypedData, eip712SignedMessage
 } from "./crypto"
 import fs from 'fs';
 import crypto from 'crypto';
@@ -260,6 +261,57 @@ describe('Crypto Tests', () => {
             recoverAddressFromEIP712Signature(tamperedHandle, signature).toLowerCase(),
             wallet.address.toLowerCase(),
         );
+    });
+
+    // The evaluators' signature over an encrypt-to-user reply. The vector is the one bubble's engine and
+    // sequencer tests and the Python SDK are pinned to: two handles, a user, a ciphertext of each width, on
+    // chain 421614. All of them must produce the same digest.
+    it('should build the encrypt-to-user result the evaluators sign', () => {
+        const handles = [Buffer.alloc(32, 0x11), Buffer.alloc(32, 0x22)];
+        const user = Buffer.alloc(ADDRESS_SIZE, 0x66);
+        const ciphertexts = [Buffer.alloc(CT_SIZE, 0xaa), Buffer.alloc(2 * CT_SIZE, 0xbb)];
+        const chainId = 421614;
+        const expectedMessage = '1901'
+            + 'dd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22'  // domain separator
+            + '880afefcd575a02903fa02f59ab2d0cc34d188971d8225b17ae12f7a9f13d2e3'; // struct hash
+        const expectedDigest = '055d689ab2956def2e830be32a3182957ad24514be4c86639603979c1a404f65';
+
+        const message = eip712SignedMessage(buildEncryptToUserResultTypedData(handles, user, ciphertexts, chainId));
+        expect(message.toString('hex')).toBe(expectedMessage);
+        expect(keccak256(message).toString('hex')).toBe(expectedDigest);
+
+        // The evaluators sign keccak256 of the message, which is what verifySignatures recovers the signers
+        // from: one evaluator, with its operator and Soda instances.
+        const privkeys = [Buffer.alloc(KEY_SIZE, 1), Buffer.alloc(KEY_SIZE, 2)];
+        const signers = privkeys.map((key) => toChecksumAddress('0x' + pubToAddress(privateToPublic(key)).toString('hex')));
+        const componentSize = (SIGNATURE_SIZE - 1) / 2;
+        const signatures = privkeys.map((key) => {
+            const s = ecsign(keccak256(message), key);
+            return Buffer.concat([setLengthLeft(s.r, componentSize),
+                                  setLengthLeft(s.s, componentSize),
+                                  Buffer.from([Number(s.v) - V_OFFSET])]);
+        });
+        expect(verifySignatures(message, signatures, signers, 1, 1)).toBe(true);
+
+        // The same signatures do not verify for another user, another chain, another ciphertext, or the
+        // handles and ciphertexts outside the typed data.
+        const otherUser = buildEncryptToUserResultTypedData(handles, Buffer.alloc(ADDRESS_SIZE, 0x77), ciphertexts, chainId);
+        const otherChain = buildEncryptToUserResultTypedData(handles, user, ciphertexts, chainId + 1);
+        const otherCiphertext = buildEncryptToUserResultTypedData(handles, user, [ciphertexts[0], Buffer.alloc(CT_SIZE, 0xcc)], chainId);
+        for (const other of [otherUser, otherChain, otherCiphertext]) {
+            expect(verifySignatures(eip712SignedMessage(other), signatures, signers, 1, 1)).toBe(false);
+        }
+        expect(verifySignatures(Buffer.concat([...handles, ...ciphertexts]), signatures, signers, 1, 1)).toBe(false);
+
+        // Splitting the same ciphertext bytes differently between the handles is a different message
+        const resplit = buildEncryptToUserResultTypedData(
+            handles, user, [Buffer.concat([Buffer.alloc(CT_SIZE, 0xaa), Buffer.alloc(CT_SIZE, 0xbb)]), Buffer.alloc(CT_SIZE, 0xbb)], chainId);
+        expect(eip712SignedMessage(resplit).equals(message)).toBe(false);
+
+        expect(() => buildEncryptToUserResultTypedData(handles, user, ciphertexts.slice(0, 1), chainId)).toThrow();
+        expect(() => buildEncryptToUserResultTypedData(handles, user, [ciphertexts[0], Buffer.alloc(CT_SIZE + 1, 0xbb)], chainId)).toThrow();
+        expect(() => buildEncryptToUserResultTypedData([Buffer.alloc(31, 0x11), handles[1]], user, ciphertexts, chainId)).toThrow();
+        expect(() => buildEncryptToUserResultTypedData(handles, Buffer.alloc(ADDRESS_SIZE + 1, 0x66), ciphertexts, chainId)).toThrow();
     });
 
     it('should sign and recover the EIP712 transient insert grant signature', async () => {
