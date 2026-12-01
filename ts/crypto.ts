@@ -327,6 +327,58 @@ export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | n
     };
 }
 
+/**
+ * Builds EIP-712 typed data for an encrypt-to-user result: what the evaluators sign over the reply.
+ *
+ * It is bubble's request domain, like buildEncryptToUserTypedData, on the chain the request named, so `chainId`
+ * must be the chainId of the request this is the reply to. `user` is the address the ciphertexts are encrypted
+ * to: the account that signed the request, or, for a request sent without a signature, the owner it names.
+ * `handles` are the handles of the request and `ciphertexts` the outputs of the reply, one per handle and in
+ * the same order, each 32 bytes for a value of up to 128 bits or 64 bytes for a wider one. The handles, the user
+ * and the ciphertexts are given as `Buffer`s.
+ *
+ * Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
+ * BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
+ * EIP712::encryptToUserResultStructHash in the engine.
+ *
+ * To check the evaluators' signatures, pass eip712SignedMessage of this typed data to verifySignatures.
+ */
+export function buildEncryptToUserResultTypedData(handles: Buffer[], user: Buffer, ciphertexts: Buffer[], chainId: number) {
+    // A missing chainId would not fail later: the domain is hashed without the field, and the message would
+    // bind no chain. A string is refused too, so the chain is always given as a number.
+    if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
+        throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
+    }
+    if (ciphertexts.length !== handles.length) {
+        throw new Error(`${handles.length} handles but ${ciphertexts.length} ciphertexts`);
+    }
+
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            EncryptToUserResult: [
+                { name: "handles", type: "bytes32[]" },
+                { name: "user", type: "address" },
+                { name: "ciphertexts", type: "bytes[]" },
+            ],
+        },
+        primaryType: "EncryptToUserResult",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
+            user: ethers.getAddress(hexOfSize(user, ADDRESS_SIZE, "user")),
+            ciphertexts: ciphertexts.map((ciphertext, i) => {
+                const hex = ethers.hexlify(ciphertext);
+                const size = ethers.dataLength(hex);
+                if (size !== CT_SIZE && size !== 2 * CT_SIZE) {
+                    throw new Error(`ciphertexts[${i}] must be ${CT_SIZE} or ${2 * CT_SIZE} bytes, got ${size}`);
+                }
+                return hex;
+            }),
+        },
+    };
+}
+
 function buildTransientInsertEIP712DomainTypes() {
     // Same name and version as buildEIP712Domain, but the grant is verified on-chain by GCACL,
     // so the domain also binds the verifying contract.
@@ -404,10 +456,10 @@ function hexOfSize(value: Buffer, size: number, name: string): string {
 /**
  * Builds EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
  *
- * It is bubble's own request domain, like the two builders above, not the verifier's: the signature
- * authorizes bubble to run the burn for `user`, and it is what binds `user` to the request. The evaluators'
- * NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must match
- * BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+ * It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
+ * the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
+ * The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
+ * match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
  *
  * xCiphertext is the note's x encrypted to the user (32 bytes), qCiphertext its quantity encrypted to the
  * user (64 bytes), y the note's y (a uint128), token and user addresses (20 bytes each). The key is not part
@@ -447,6 +499,7 @@ export function buildBurnNoteTypedData(xCiphertext: Buffer, qCiphertext: Buffer,
 export type EIP712TypedData =
     | ReturnType<typeof buildOnboardUserTypedData>
     | ReturnType<typeof buildEncryptToUserTypedData> | ReturnType<typeof buildBurnNoteTypedData>
+    | ReturnType<typeof buildEncryptToUserResultTypedData>
     | ReturnType<typeof buildTransientInsertPermissionTypedData>;
 
 /**
@@ -480,6 +533,19 @@ export function recoverAddressFromEIP712Signature(
         typedData.message,
         sigHex,
     );
+}
+
+/**
+ * Returns the bytes whose keccak256 is the EIP-712 digest of the typed data:
+ * 0x19 0x01 || domain separator || struct hash.
+ *
+ * The evaluators sign keccak256 of this message, and verifySignatures hashes the message it is given the same
+ * way, so this is the message to pass it for a result the evaluators sign as typed data.
+ */
+export function eip712SignedMessage(typedData: EIP712TypedData): Buffer {
+    const types = typedData.types as Record<string, Array<{ name: string; type: string }>>;
+    const messageTypes = { [typedData.primaryType]: types[typedData.primaryType] };
+    return Buffer.from(ethers.getBytes(ethers.TypedDataEncoder.encode(typedData.domain, messageTypes, typedData.message)));
 }
 
 /**

@@ -4,8 +4,8 @@ import tempfile
 import os
 import copy
 from Crypto.Random import get_random_bytes
-from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature
-from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
+from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
+from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
 from eth_keys import keys
 from eth_utils import keccak
 from web3 import Account
@@ -237,6 +237,87 @@ class TestMpcHelper(unittest.TestCase):
             recover_address_from_eip712_signature(tampered_handle, signature),
             account.address,
         )
+
+    def test_encrypt_to_user_result_typed_data(self):
+        """The evaluators' signature over an encrypt-to-user reply.
+
+        The shared vector is the one the js/ and ts/ suites read, and bubble's engine and sequencer tests are
+        pinned to: two handles, a user, a ciphertext of each width. All of them must produce the same digest.
+        """
+        vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "encryptToUserResult.json")
+        with open(vector_path) as f:
+            v = json.load(f)
+
+        def from_hex(value):
+            return bytes.fromhex(value[2:])
+
+        handles = [from_hex(handle) for handle in v["handles"]]
+        user = from_hex(v["user"])
+        ciphertexts = [from_hex(ciphertext) for ciphertext in v["ciphertexts"]]
+        chain_id = v["chainId"]
+        # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        expected_message = b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"])
+        expected_digest = from_hex(v["digest"])
+
+        typed_data = build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id)
+        message = eip712_signed_message(typed_data)
+        self.assertEqual(message, expected_message)
+        self.assertEqual(keccak(message), expected_digest)
+
+        # The evaluators sign keccak256 of the message, which is what verify_signatures recovers the signers
+        # from: one evaluator, with its operator and Soda instances.
+        privkeys = [keys.PrivateKey(bytes([i + 1] * KEY_SIZE)) for i in range(2)]
+        signers = [key.public_key.to_checksum_address() for key in privkeys]
+        signatures = [key.sign_msg_hash(keccak(message)).to_bytes() for key in privkeys]
+        self.assertTrue(verify_signatures(message, signatures, signers, 1, 1))
+
+        # The same signatures do not verify for another user, another chain, another ciphertext, or the
+        # handles and ciphertexts outside the typed data.
+        other_user = build_encrypt_to_user_result_typed_data(handles, b"\x77" * ADDRESS_SIZE, ciphertexts, chain_id)
+        other_chain = build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id + 1)
+        other_ciphertext = build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xcc" * CT_SIZE], chain_id)
+        for name, other in (("user", other_user), ("chain", other_chain), ("ciphertext", other_ciphertext)):
+            with self.subTest(other=name):
+                self.assertFalse(verify_signatures(eip712_signed_message(other), signatures, signers, 1, 1))
+        self.assertFalse(verify_signatures(b"".join(handles) + b"".join(ciphertexts), signatures, signers, 1, 1))
+
+        # Splitting the same ciphertext bytes differently between the handles is a different message
+        resplit = build_encrypt_to_user_result_typed_data(
+            handles, user, [b"\xaa" * CT_SIZE + b"\xbb" * CT_SIZE, b"\xbb" * CT_SIZE], chain_id)
+        self.assertNotEqual(eip712_signed_message(resplit), message)
+
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, user, ciphertexts[:1], chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xbb" * (CT_SIZE + 1)], chain_id)
+
+        # A handle that is not 32 bytes, an int that does not fit in 32 bytes, a handle of another type, and a
+        # user that is not an address are refused
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([b"\x11" * (BYTES32_SIZE - 1), handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([2 ** (BYTES32_SIZE * 8), handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(["0x" + "11" * BYTES32_SIZE, handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, b"\x66" * (ADDRESS_SIZE + 1), ciphertexts, chain_id)
+
+        # Handles given as ints are the same handles
+        int_handles = [int.from_bytes(handle, "big") for handle in handles]
+        self.assertEqual(
+            eip712_signed_message(build_encrypt_to_user_result_typed_data(int_handles, user, ciphertexts, chain_id)), message)
+
+        # A bool is an int in Python, and is not a handle, in the request or in the result
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([True, handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_typed_data([False], owner=None, chain_id=chain_id)
+
+        # A chain that is missing or not a number is refused when the typed data is built
+        for bad_chain_id in (None, "421614", -1, 1.5, True):
+            with self.subTest(chain_id=bad_chain_id):
+                with self.assertRaisesRegex(ValueError, "chain_id"):
+                    build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, bad_chain_id)
 
     def test_recover_address_from_eip712_signature_transient_insert(self):
         key = generate_ECDSA_private_key()

@@ -1,0 +1,28 @@
+{
+  "_comment": [
+    "Shared vector for the encrypt-to-user result EIP-712 digest, read by all three suites: js/test.mjs,",
+    "ts/crypto.test.ts and python/soda_python_sdk/test.py.",
+    "",
+    "The builder exists three times, in three languages, and must match the typed data bubble's evaluators sign",
+    "over an encrypt-to-user reply. This fixture pins the digest every builder must reach, and the two",
+    "intermediate hashes say which half diverged. bubble's engine and sequencer tests pin the same vector.",
+    "",
+    "Two handles, a user, and one ciphertext of each width: 32 bytes for a value of up to 128 bits, 64 bytes for",
+    "a wider one. The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId).",
+    "Hashes were produced with eth_account and are confirmed by ethers."
+  ],
+  "handles": [
+    "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222222222222222222222222222"
+  ],
+  "user": "0x6666666666666666666666666666666666666666",
+  "ciphertexts": [
+    "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  ],
+  "chainId": 421614,
+  "typeString": "EncryptToUserResult(bytes32[] handles,address user,bytes[] ciphertexts)",
+  "domainSeparator": "0xdd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22",
+  "structHash": "0x880afefcd575a02903fa02f59ab2d0cc34d188971d8225b17ae12f7a9f13d2e3",
+  "digest": "0x055d689ab2956def2e830be32a3182957ad24514be4c86639603979c1a404f65"
+}

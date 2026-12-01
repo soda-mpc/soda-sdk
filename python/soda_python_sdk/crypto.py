@@ -229,16 +229,12 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     }
 
 
-def build_encrypt_to_user_typed_data(handles, owner, chain_id):
-    """Build EIP-712 typed data for encrypt-to-user requests."""
-    if not owner:
-        owner = "0x" + "0" * (ADDRESS_SIZE * 2)
-    else:
-        owner = Web3.to_checksum_address(owner)
-
+def _handles_as_bytes32_hex(handles):
+    """Return the handles, each an int or exactly 32 bytes, as the hex strings of an EIP-712 bytes32[]."""
     handle_values = []
     for i, handle in enumerate(handles):
-        if isinstance(handle, int):
+        # A bool is an int in Python, and is not a handle
+        if isinstance(handle, int) and not isinstance(handle, bool):
             if not 0 <= handle < 2 ** (BYTES32_SIZE * 8):
                 raise ValueError(f"handles[{i}] does not fit in bytes32 (must be 0 <= x < 2**{BYTES32_SIZE * 8})")
             handle = handle.to_bytes(BYTES32_SIZE, byteorder="big")
@@ -246,6 +242,17 @@ def build_encrypt_to_user_typed_data(handles, owner, chain_id):
             got = f"{len(handle)} bytes" if isinstance(handle, (bytes, bytearray)) else type(handle).__name__
             raise ValueError(f"handles[{i}] must be exactly {BYTES32_SIZE} bytes (bytes32), got {got}")
         handle_values.append("0x" + bytes(handle).hex())
+    return handle_values
+
+
+def build_encrypt_to_user_typed_data(handles, owner, chain_id):
+    """Build EIP-712 typed data for encrypt-to-user requests."""
+    if not owner:
+        owner = "0x" + "0" * (ADDRESS_SIZE * 2)
+    else:
+        owner = Web3.to_checksum_address(owner)
+
+    handle_values = _handles_as_bytes32_hex(handles)
 
     return {
         "types": {
@@ -260,6 +267,57 @@ def build_encrypt_to_user_typed_data(handles, owner, chain_id):
         "message": {
             "handles": handle_values,
             "owner": owner,
+        },
+    }
+
+
+def build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id):
+    """Build EIP-712 typed data for an encrypt-to-user result: what the evaluators sign over the reply.
+
+    It is bubble's request domain, like build_encrypt_to_user_typed_data, on the chain the request named, so
+    `chain_id` must be the chain_id of the request this is the reply to. `user` is the address the ciphertexts
+    are encrypted to: the account that signed the request, or, for a request sent without a signature, the
+    owner it names. `handles` are the handles of the request and `ciphertexts` the outputs of the reply, one
+    per handle and in the same order, each 32 bytes for a value of up to 128 bits or 64 bytes for a wider one.
+    The handles, the user and the ciphertexts are given as `bytes`.
+
+    Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
+    BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
+    EIP712::encryptToUserResultStructHash in the engine.
+
+    To check the evaluators' signatures, pass eip712_signed_message of this typed data to verify_signatures.
+    """
+    # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
+    # always given as a number. A bool is an int in Python, so it is named.
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
+        raise ValueError("chain_id must be a non-negative int")
+
+    handle_values = _handles_as_bytes32_hex(handles)
+    if len(ciphertexts) != len(handle_values):
+        raise ValueError(f"{len(handle_values)} handles but {len(ciphertexts)} ciphertexts")
+
+    ciphertext_values = []
+    for i, ciphertext in enumerate(ciphertexts):
+        if not isinstance(ciphertext, (bytes, bytearray)) or len(ciphertext) not in (CT_SIZE, 2 * CT_SIZE):
+            got = f"{len(ciphertext)} bytes" if isinstance(ciphertext, (bytes, bytearray)) else type(ciphertext).__name__
+            raise ValueError(f"ciphertexts[{i}] must be {CT_SIZE} or {2 * CT_SIZE} bytes, got {got}")
+        ciphertext_values.append("0x" + bytes(ciphertext).hex())
+
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "EncryptToUserResult": [
+                {"name": "handles", "type": "bytes32[]"},
+                {"name": "user", "type": "address"},
+                {"name": "ciphertexts", "type": "bytes[]"},
+            ],
+        },
+        "primaryType": "EncryptToUserResult",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "handles": handle_values,
+            "user": Web3.to_checksum_address(user),
+            "ciphertexts": ciphertext_values,
         },
     }
 
@@ -318,10 +376,10 @@ def build_transient_insert_permission_typed_data(nonce, user, contract_address, 
 def build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain_id):
     """Build EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
 
-    It is bubble's own request domain, like the two builders above, not the verifier's: the signature
-    authorizes bubble to run the burn for `user`, and it is what binds `user` to the request. The evaluators'
-    NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must match
-    BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+    It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
+    the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
+    The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
+    match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
 
     x_ciphertext is the note's x encrypted to the user (32 bytes), q_ciphertext its quantity encrypted to the
     user (64 bytes), y the note's y as an int (a uint128), token and user addresses. The key is not part of
@@ -367,6 +425,17 @@ def recover_address_from_eip712_signature(typed_data, signature):
     """Recover the signer address from an EIP-712 signature."""
     signable_message = encode_typed_data(full_message=typed_data)
     return Account.recover_message(signable_message, signature=signature)
+
+
+def eip712_signed_message(typed_data):
+    """Return the bytes whose keccak256 is the EIP-712 digest of the typed data:
+    0x19 0x01 || domain separator || struct hash.
+
+    The evaluators sign keccak256 of this message, and verify_signatures hashes the message it is given the
+    same way, so this is the message to pass it for a result the evaluators sign as typed data.
+    """
+    signable_message = encode_typed_data(full_message=typed_data)
+    return b"\x19" + signable_message.version + signable_message.header + signable_message.body
 
 
 def prepare_IT(plaintext, user_aes_key, sender):

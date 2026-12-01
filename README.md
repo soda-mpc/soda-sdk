@@ -85,6 +85,13 @@ The SDK support provide the following functionalities:
 
 * EIP-712 typed data (`signEIP712` / `recoverAddressFromEIP712Signature` with a builder):
     * Onboard user and encrypt-to-user requests, verified off-chain by bubble
+    * Encrypt-to-user result (`buildEncryptToUserResultTypedData(handles, user, ciphertexts, chainId)`)
+
+        The evaluators sign the reply to an encrypt-to-user request as this typed data. To check a reply, build it from
+        your own request: the `handles` you asked for, the request's `chainId`, and as `user` the account that signed the
+        request, or, for a request sent without a signature, the owner it names. The reply's outputs are the
+        `ciphertexts`. Never take the handles, the user or the chain from the reply. Then pass
+        `eip712SignedMessage(typedData)` to `verifySignatures`.
     * Transient insert grant (`buildTransientInsertPermissionTypedData(nonce, user, contract, chainId, verifyingContract)`)
 
         A user signs this once so that `contract` (for example a token) may call `validateCiphertext` on the user's
