@@ -286,6 +286,22 @@ class TestMpcHelper(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xbb" * (CT_SIZE + 1)], chain_id)
 
+        # A handle that is not 32 bytes, an int that does not fit in 32 bytes, a handle of another type, and a
+        # user that is not an address are refused
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([b"\x11" * (BYTES32_SIZE - 1), handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data([2 ** (BYTES32_SIZE * 8), handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(["0x" + "11" * BYTES32_SIZE, handles[1]], user, ciphertexts, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_user_result_typed_data(handles, b"\x66" * (ADDRESS_SIZE + 1), ciphertexts, chain_id)
+
+        # Handles given as ints are the same handles
+        int_handles = [int.from_bytes(handle, "big") for handle in handles]
+        self.assertEqual(
+            eip712_signed_message(build_encrypt_to_user_result_typed_data(int_handles, user, ciphertexts, chain_id)), message)
+
         # A bool is an int in Python, and is not a handle, in the request or in the result
         with self.assertRaises(ValueError):
             build_encrypt_to_user_result_typed_data([True, handles[1]], user, ciphertexts, chain_id)
