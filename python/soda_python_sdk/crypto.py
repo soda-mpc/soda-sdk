@@ -376,10 +376,10 @@ def build_transient_insert_permission_typed_data(nonce, user, contract_address, 
 def build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain_id):
     """Build EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
 
-    It is bubble's own request domain, like the two builders above, not the verifier's: the signature
-    authorizes bubble to run the burn for `user`, and it is what binds `user` to the request. The evaluators'
-    NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must match
-    BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+    It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
+    the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
+    The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
+    match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
 
     x_ciphertext is the note's x encrypted to the user (32 bytes), q_ciphertext its quantity encrypted to the
     user (64 bytes), y the note's y as an int (a uint128), token and user addresses. The key is not part of

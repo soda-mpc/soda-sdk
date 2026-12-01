@@ -411,10 +411,10 @@ function hexOfSize(value, size, name) {
 
 // Builds EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
 //
-// It is bubble's own request domain, like the two builders above, not the verifier's: the signature
-// authorizes bubble to run the burn for `user`, and it is what binds `user` to the request. The evaluators'
-// NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must match
-// BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+// It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
+// the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
+// The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
+// match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
 //
 // xCiphertext is the note's x encrypted to the user (32 bytes), qCiphertext its quantity encrypted to the
 // user (64 bytes), y the note's y (a uint128, as a bigint), token and user addresses (20 bytes each). The
