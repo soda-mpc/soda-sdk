@@ -334,7 +334,7 @@ export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | n
  * must be the chainId of the request this is the reply to. `user` is the address the ciphertexts are encrypted
  * to: the sender of the request, the account that signed it. `handles` are the handles of the request and
  * `ciphertexts` the outputs of the reply, one per handle and in the same order, each 32 bytes for a value of up
- * to 128 bits or 64 bytes for a wider one.
+ * to 128 bits or 64 bytes for a wider one. The handles, the user and the ciphertexts are given as `Buffer`s.
  *
  * Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
  * BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
