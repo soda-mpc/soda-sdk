@@ -285,6 +285,11 @@ def build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id
 
     To check the evaluators' signatures, pass eip712_signed_message of this typed data to verify_signatures.
     """
+    # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
+    # always given as a number. A bool is an int in Python, so it is named.
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
+        raise ValueError("chain_id must be a non-negative int")
+
     handle_values = _handles_as_bytes32_hex(handles)
     if len(ciphertexts) != len(handle_values):
         raise ValueError(f"{len(handle_values)} handles but {len(ciphertexts)} ciphertexts")

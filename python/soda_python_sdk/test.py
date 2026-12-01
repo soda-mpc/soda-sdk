@@ -286,6 +286,12 @@ class TestMpcHelper(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_encrypt_to_user_result_typed_data(handles, user, [ciphertexts[0], b"\xbb" * (CT_SIZE + 1)], chain_id)
 
+        # A chain that is missing or not a number is refused when the typed data is built
+        for bad_chain_id in (None, "421614", -1, 1.5, True):
+            with self.subTest(chain_id=bad_chain_id):
+                with self.assertRaisesRegex(ValueError, "chain_id"):
+                    build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, bad_chain_id)
+
     def test_recover_address_from_eip712_signature_transient_insert(self):
         key = generate_ECDSA_private_key()
         account = Account.from_key(key)

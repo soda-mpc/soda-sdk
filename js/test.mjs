@@ -305,6 +305,11 @@ describe('Crypto Tests', () => {
         assert.throws(() => buildEncryptToUserResultTypedData(handles, user, [ciphertexts[0], Buffer.alloc(CT_SIZE + 1, 0xbb)], chainId));
         assert.throws(() => buildEncryptToUserResultTypedData([Buffer.alloc(31, 0x11), handles[1]], user, ciphertexts, chainId));
         assert.throws(() => buildEncryptToUserResultTypedData(handles, Buffer.alloc(ADDRESS_SIZE + 1, 0x66), ciphertexts, chainId));
+
+        // A chain that is missing or not a number is refused when the typed data is built
+        for (const badChainId of [undefined, null, '421614', -1, 1.5, NaN]) {
+            assert.throws(() => buildEncryptToUserResultTypedData(handles, user, ciphertexts, badChainId), /chainId/);
+        }
     });
 
     it('should sign and recover the EIP712 transient insert grant signature', async () => {
