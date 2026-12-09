@@ -11,6 +11,7 @@ import {
     buildEncryptToUserResultTypedData, eip712SignedMessage
 } from "./crypto"
 import fs from 'fs';
+import path from 'path';
 import crypto from 'crypto';
 import {
     Address,
@@ -25,10 +26,10 @@ import {
     setLengthLeft
 } from "ethereumjs-util";
 
-// Where the shared vectors live, relative to this suite's working directory.
-const VECTORS_PATH = '../testVectors/signerCounting.json';
-const GRANT_VECTOR_PATH = '../testVectors/transientInsertGrant.json';
-const RESULT_VECTOR_PATH = '../testVectors/encryptToUserResult.json';
+// Where the shared vectors live, relative to this file, so the tests pass from any working directory.
+const VECTORS_PATH = path.join(__dirname, '../testVectors/signerCounting.json');
+const GRANT_VECTOR_PATH = path.join(__dirname, '../testVectors/transientInsertGrant.json');
+const RESULT_VECTOR_PATH = path.join(__dirname, '../testVectors/encryptToUserResult.json');
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import {ethers} from "ethers";
