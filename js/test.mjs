@@ -16,8 +16,9 @@ import { writeAesKey, loadAesKey } from './utils.mjs';
 
 import { BLOCK_SIZE, ADDRESS_SIZE, HEX_BASE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE } from './crypto.mjs';
 // Where the shared vectors live, relative to this suite's working directory.
-const VECTORS_PATH = '../testVectors/signerCounting.json';
-const GRANT_VECTOR_PATH = '../testVectors/transientInsertGrant.json';
+// Relative to this file, so the tests pass from any working directory
+const VECTORS_PATH = new URL('../testVectors/signerCounting.json', import.meta.url);
+const GRANT_VECTOR_PATH = new URL('../testVectors/transientInsertGrant.json', import.meta.url);
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import fs from 'fs';
