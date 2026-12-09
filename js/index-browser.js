@@ -20,6 +20,5 @@ export {
     encryptRSA,
     decryptRSA,
     getFuncSig,
-    encodeString,
-    aesEcbEncrypt
-} from "./crypto.js"
+    encodeString
+} from "./crypto.mjs"
