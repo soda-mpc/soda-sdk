@@ -4,6 +4,14 @@
   "description": "This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalities used for working with sodalabs blockchain.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "files": [
+    "dist/",
+    "!dist/*.test.*",
+    "js/crypto.mjs",
+    "js/utils.mjs",
+    "js/index.mjs",
+    "js/index-browser.js"
+  ],
   "scripts": {
     "build": "tsc",
     "test:ts": "jest",
