@@ -9,8 +9,7 @@
     "!dist/*.test.*",
     "js/crypto.mjs",
     "js/utils.mjs",
-    "js/index.mjs",
-    "js/index-browser.js"
+    "js/index.mjs"
   ],
   "scripts": {
     "build": "tsc",
