@@ -94,7 +94,7 @@ Python should be installed on your system.
 ### Installation
 
 ```bash
-pip install soda-sdk
+pip install soda-bubble-sdk
 ```
 
 

@@ -106,10 +106,10 @@ jobs:
             
             ```bash
             # From PyPI
-            pip install soda-sdk
+            pip install soda-bubble-sdk
             
             # From TestPyPI
-            pip install --index-url https://test.pypi.org/simple/ soda-sdk
+            pip install --index-url https://test.pypi.org/simple/ soda-bubble-sdk
             ```
             
             ## Features
