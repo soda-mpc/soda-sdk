@@ -1,7 +1,7 @@
 import {
     ADDRESS_SIZE,
     BLOCK_SIZE,
-    decrypt, decryptRSA,
+    decrypt, decryptRSA, decryptUint,
     encrypt, encryptRSA,
     generateAesKey,
     generateECDSAPrivateKey, generateRSAKeyPair, getFuncSig, HEX_BASE, prepareIT, prepareMessage, signIT, prepareIT256, writeBigUInt256BE, CT_SIZE,
@@ -503,6 +503,22 @@ describe('Crypto Tests', () => {
         assert.strictEqual(recoveredAddress.toLowerCase(), senderAddress.toLowerCase());
     });
 
+
+    it('should reject a negative plaintext when preparing an IT', () => {
+        const userKey = Buffer.from('b3c3fe73c1bb91862b166a29fe1d63e9', 'hex');
+        const userAddress = Buffer.from('8f01160c98e5cdfa625197849c85cf5fc1f76b1b', 'hex');
+
+        // Sanity check: the largest uint128 still round-trips
+        const maxUint128 = (BigInt(1) << BigInt(128)) - BigInt(1);
+        const { ctInt } = prepareIT(maxUint128, userKey, userAddress);
+        assert.strictEqual(decryptUint(ctInt, userKey.toString('hex')), maxUint128);
+
+        assert.throws(() => prepareIT(BigInt(-100), userKey, userAddress), RangeError);
+        assert.throws(() => prepareIT256(BigInt(-100), userKey, userAddress), RangeError);
+        assert.throws(() => prepareIT256(-(BigInt(1) << BigInt(200)), userKey, userAddress), RangeError);
+        // A large negative value is reported as negative, not as too big for prepareIT
+        assert.throws(() => prepareIT(-(BigInt(1) << BigInt(200)), userKey, userAddress), /non-negative/);
+    });
 
     // Test case for verify signature
     it('should prepare IT using fixed data', () => {
