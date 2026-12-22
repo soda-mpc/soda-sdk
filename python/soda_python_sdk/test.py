@@ -212,6 +212,26 @@ class TestMpcHelper(unittest.TestCase):
             account.address,
         )
 
+    def test_onboard_typed_data_takes_the_rsa_key_as_bytes_or_0x_hex(self):
+        """Both onboard builders hash the RSA key's bytes: given as bytes or as 0x-prefixed hex they build the
+        same typed data, and anything else, which would be hashed as text, is refused."""
+        rsa_public_key = bytes([0x33]) * 48
+        address = bytes([0x44]) * ADDRESS_SIZE
+        contract_address = bytes([0x55]) * ADDRESS_SIZE
+        chain_id = 421614
+        builders = {
+            "onboard user": lambda key: build_onboard_user_typed_data(key, address),
+            "onboard contract": lambda key: build_onboard_contract_typed_data(key, address, contract_address, chain_id),
+        }
+        for name, build in builders.items():
+            with self.subTest(builder=name):
+                from_bytes = build(rsa_public_key)
+                self.assertEqual(build(bytearray(rsa_public_key)), from_bytes)
+                self.assertEqual(build("0x" + rsa_public_key.hex()), from_bytes)
+                for refused in (rsa_public_key.hex(), "0x" + rsa_public_key.hex()[:-1], "0xzz", "an rsa key", None, 7):
+                    with self.assertRaises(ValueError):
+                        build(refused)
+
     def test_onboard_contract_typed_data(self):
         """The request of a contract's signer for the contract's key.
 
