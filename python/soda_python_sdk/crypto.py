@@ -229,6 +229,35 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     }
 
 
+def build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id=0):
+    """Build EIP-712 typed data for a signer of a contract asking for the contract's key.
+
+    address is the signer who signs, contract_address the contract whose key is asked for.
+    chain_id defaults to 0 for the same reason as in build_onboard_user_typed_data.
+    """
+    address = Web3.to_checksum_address(address)
+    contract_address = Web3.to_checksum_address(contract_address)
+    if isinstance(rsa_public_key, (bytes, bytearray)):
+        rsa_public_key = "0x" + bytes(rsa_public_key).hex()
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "OnboardContract": [
+                {"name": "rsaPublicKey", "type": "bytes"},
+                {"name": "address", "type": "address"},
+                {"name": "contractAddress", "type": "address"},
+            ],
+        },
+        "primaryType": "OnboardContract",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "rsaPublicKey": rsa_public_key,
+            "address": address,
+            "contractAddress": contract_address,
+        },
+    }
+
+
 def _handles_as_bytes32_hex(handles):
     """Return the handles, each an int or exactly 32 bytes, as the hex strings of an EIP-712 bytes32[]."""
     handle_values = []

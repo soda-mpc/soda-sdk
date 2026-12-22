@@ -8,6 +8,7 @@ export {
     signEIP191,
     signEIP712,
     buildOnboardUserTypedData,
+    buildOnboardContractTypedData,
     buildEncryptToUserTypedData,
     buildEncryptToUserResultTypedData,
     buildTransientInsertPermissionTypedData,

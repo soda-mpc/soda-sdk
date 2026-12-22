@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "Shared vector for the onboard-contract EIP-712 digest, read by all three suites: js/test.mjs,",
+    "ts/crypto.test.ts and python/soda_python_sdk/test.py.",
+    "",
+    "The builder exists three times, in three languages, and must match the typed data bubble's user interactor",
+    "and KMS verify when a signer of a contract asks for the contract's key. This fixture pins the digest every",
+    "builder must reach, and the two intermediate hashes say which half diverged. bubble's user interactor and",
+    "KMS tests pin the same digest.",
+    "",
+    "The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId), with chain",
+    "id 0 as for onboarding a user. Hashes were produced with eth_account and are confirmed by ethers."
+  ],
+  "rsaPublicKey": "0x333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333",
+  "address": "0x4444444444444444444444444444444444444444",
+  "contractAddress": "0x5555555555555555555555555555555555555555",
+  "chainId": 0,
+  "typeString": "OnboardContract(bytes rsaPublicKey,address address,address contractAddress)",
+  "domainSeparator": "0x8febba45100bbffa3128b55bdf94ada0cb5eaa9b1828543737f1f6dc074bd533",
+  "structHash": "0xbb1dc52b7b0aa612311796ecabbb185139f975615ff49f1e1f6e57d1f5329dd0",
+  "digest": "0x67efccc68d739d7cac0559e99ad7c8da7c99985c11360d5421b19649ccec7ade"
+}

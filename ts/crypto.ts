@@ -297,6 +297,33 @@ export function buildOnboardUserTypedData(rsaPublicKey: Buffer, address: Buffer,
 }
 
 /**
+ * Builds EIP-712 typed data for a signer of a contract asking for the contract's key
+ * (eth_signTypedData_v4 format).
+ *
+ * address is the signer who signs, contractAddress the contract whose key is asked for.
+ * chainId defaults to 0 for the same reason as in buildOnboardUserTypedData.
+ */
+export function buildOnboardContractTypedData(rsaPublicKey: Buffer, address: Buffer, contractAddress: Buffer, chainId = 0) {
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            OnboardContract: [
+                { name: "rsaPublicKey", type: "bytes" },
+                { name: "address", type: "address" },
+                { name: "contractAddress", type: "address" },
+            ],
+        },
+        primaryType: "OnboardContract",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            rsaPublicKey: ethers.hexlify(rsaPublicKey),
+            address: ethers.getAddress(ethers.hexlify(address)),
+            contractAddress: ethers.getAddress(ethers.hexlify(contractAddress)),
+        },
+    };
+}
+
+/**
  * Builds EIP-712 typed data for encrypt-to-user requests (eth_signTypedData_v4 format).
  */
 export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | null, chainId: number) {
@@ -498,6 +525,7 @@ export function buildBurnNoteTypedData(xCiphertext: Buffer, qCiphertext: Buffer,
 
 export type EIP712TypedData =
     | ReturnType<typeof buildOnboardUserTypedData>
+    | ReturnType<typeof buildOnboardContractTypedData>
     | ReturnType<typeof buildEncryptToUserTypedData> | ReturnType<typeof buildBurnNoteTypedData>
     | ReturnType<typeof buildEncryptToUserResultTypedData>
     | ReturnType<typeof buildTransientInsertPermissionTypedData>;
