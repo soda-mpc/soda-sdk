@@ -4,7 +4,7 @@ import tempfile
 import os
 import copy
 from Crypto.Random import get_random_bytes
-from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
+from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_onboard_contract_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
 from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
 from eth_keys import keys
 from eth_utils import keccak
@@ -211,6 +211,67 @@ class TestMpcHelper(unittest.TestCase):
             recover_address_from_eip712_signature(tampered_chain_id, signature),
             account.address,
         )
+
+    def test_onboard_typed_data_takes_the_rsa_key_as_bytes_or_0x_hex(self):
+        """Both onboard builders hash the RSA key's bytes: given as bytes or as 0x-prefixed hex they build the
+        same typed data, and anything else, which would be hashed as text, is refused."""
+        rsa_public_key = bytes([0x33]) * 48
+        address = bytes([0x44]) * ADDRESS_SIZE
+        contract_address = bytes([0x55]) * ADDRESS_SIZE
+        chain_id = 421614
+        builders = {
+            "onboard user": lambda key: build_onboard_user_typed_data(key, address),
+            "onboard contract": lambda key: build_onboard_contract_typed_data(key, address, contract_address, chain_id),
+        }
+        for name, build in builders.items():
+            with self.subTest(builder=name):
+                from_bytes = build(rsa_public_key)
+                self.assertEqual(build(bytearray(rsa_public_key)), from_bytes)
+                self.assertEqual(build("0x" + rsa_public_key.hex()), from_bytes)
+                for refused in (rsa_public_key.hex(), "0x" + rsa_public_key.hex()[:-1], "0xzz", "an rsa key", None, 7):
+                    with self.assertRaises(ValueError):
+                        build(refused)
+
+    def test_onboard_contract_typed_data(self):
+        """The request of a contract's signer for the contract's key.
+
+        The shared vector is the one the js/ and ts/ suites read, and bubble's user interactor and KMS tests are
+        pinned to the same digest.
+        """
+        vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "onboardContract.json")
+        with open(vector_path) as f:
+            v = json.load(f)
+
+        def from_hex(value):
+            return bytes.fromhex(value[2:])
+
+        rsa_public_key = from_hex(v["rsaPublicKey"])
+        address = from_hex(v["address"])
+        contract_address = from_hex(v["contractAddress"])
+        # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        expected_message = b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"])
+
+        chain_id = v["chainId"]
+        typed_data = build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id)
+        self.assertEqual(typed_data["domain"]["chainId"], chain_id)
+        message = eip712_signed_message(typed_data)
+        self.assertEqual(message, expected_message)
+        self.assertEqual(keccak(message), from_hex(v["digest"]))
+
+        # The signer and the contract are not interchangeable
+        swapped = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, contract_address, address, chain_id))
+        self.assertNotEqual(swapped, expected_message)
+
+        # The request is signed for one chain, and the chain must be given as a number
+        other_chain = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id + 1))
+        self.assertNotEqual(other_chain, expected_message)
+        for missing in (None, str(chain_id), True, -1):
+            with self.assertRaises(ValueError):
+                build_onboard_contract_typed_data(rsa_public_key, address, contract_address, missing)
+
+        key = generate_ECDSA_private_key()
+        signature = sign_eip712(typed_data, key)
+        self.assertEqual(recover_address_from_eip712_signature(typed_data, signature), Account.from_key(key).address)
 
     def test_recover_address_from_eip712_signature_encrypt(self):
         key = generate_ECDSA_private_key()

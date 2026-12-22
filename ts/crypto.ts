@@ -258,6 +258,15 @@ function buildEIP712Domain(chainId: number) {
     };
 }
 
+// Throws unless chainId is a number that names a chain. A missing chainId would not fail later: the domain is
+// hashed without the field, and the message would bind no chain. A string is refused too, so the chain is
+// always given as a number.
+function requireChainId(chainId: number) {
+    if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
+        throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
+    }
+}
+
 function buildEIP712DomainTypes() {
     return {
         EIP712Domain: [
@@ -292,6 +301,35 @@ export function buildOnboardUserTypedData(rsaPublicKey: Buffer, address: Buffer,
         message: {
             rsaPublicKey: ethers.hexlify(rsaPublicKey),
             address: ethers.getAddress(ethers.hexlify(address)),
+        },
+    };
+}
+
+/**
+ * Builds EIP-712 typed data for a signer of a contract asking for the contract's key
+ * (eth_signTypedData_v4 format).
+ *
+ * address is the signer who signs, contractAddress the contract whose key is asked for.
+ * chainId is required, unlike in buildOnboardUserTypedData: it is the chain whose ACL lists the contract's
+ * signers, and must be the chain id of the request this signature is sent with.
+ */
+export function buildOnboardContractTypedData(rsaPublicKey: Buffer, address: Buffer, contractAddress: Buffer, chainId: number) {
+    requireChainId(chainId);
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            OnboardContract: [
+                { name: "rsaPublicKey", type: "bytes" },
+                { name: "address", type: "address" },
+                { name: "contractAddress", type: "address" },
+            ],
+        },
+        primaryType: "OnboardContract",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            rsaPublicKey: ethers.hexlify(rsaPublicKey),
+            address: ethers.getAddress(ethers.hexlify(address)),
+            contractAddress: ethers.getAddress(ethers.hexlify(contractAddress)),
         },
     };
 }
@@ -344,11 +382,7 @@ export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | n
  * To check the evaluators' signatures, pass eip712SignedMessage of this typed data to verifySignatures.
  */
 export function buildEncryptToUserResultTypedData(handles: Buffer[], user: Buffer, ciphertexts: Buffer[], chainId: number) {
-    // A missing chainId would not fail later: the domain is hashed without the field, and the message would
-    // bind no chain. A string is refused too, so the chain is always given as a number.
-    if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
-        throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
-    }
+    requireChainId(chainId);
     if (ciphertexts.length !== handles.length) {
         throw new Error(`${handles.length} handles but ${ciphertexts.length} ciphertexts`);
     }
@@ -498,6 +532,7 @@ export function buildBurnNoteTypedData(xCiphertext: Buffer, qCiphertext: Buffer,
 
 export type EIP712TypedData =
     | ReturnType<typeof buildOnboardUserTypedData>
+    | ReturnType<typeof buildOnboardContractTypedData>
     | ReturnType<typeof buildEncryptToUserTypedData> | ReturnType<typeof buildBurnNoteTypedData>
     | ReturnType<typeof buildEncryptToUserResultTypedData>
     | ReturnType<typeof buildTransientInsertPermissionTypedData>;

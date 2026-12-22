@@ -2,6 +2,7 @@ from Crypto.Cipher import AES
 from Crypto.Random import get_random_bytes
 from Crypto.Hash import keccak
 import binascii
+import string
 from eth_keys import keys
 from Crypto.PublicKey import ECC
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -199,6 +200,27 @@ def _eip712_domain_types():
     }
 
 
+def _require_chain_id(chain_id):
+    """Raise ValueError unless chain_id is an int that names a chain."""
+    # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
+    # always given as a number. A bool is an int in Python, so it is named.
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
+        raise ValueError("chain_id must be a non-negative int")
+
+
+def _rsa_public_key_as_hex(rsa_public_key):
+    """Return the RSA public key, given as bytes or as a 0x-prefixed hex string, as the hex string of an EIP-712 bytes."""
+    if isinstance(rsa_public_key, (bytes, bytearray)):
+        return "0x" + bytes(rsa_public_key).hex()
+    # Any other string would be hashed as its text and not as the key, so it is refused
+    if isinstance(rsa_public_key, str) and rsa_public_key.startswith("0x"):
+        hex_digits = rsa_public_key[2:]
+        if len(hex_digits) % 2 == 0 and all(digit in string.hexdigits for digit in hex_digits):
+            return rsa_public_key
+    got = "a string that is not 0x-prefixed hex" if isinstance(rsa_public_key, str) else type(rsa_public_key).__name__
+    raise ValueError(f"rsa_public_key must be bytes or a 0x-prefixed hex string, got {got}")
+
+
 def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     """Build EIP-712 typed data for user onboarding.
 
@@ -210,8 +232,7 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     specific chain and chain_id is therefore required.
     """
     address = Web3.to_checksum_address(address)
-    if isinstance(rsa_public_key, (bytes, bytearray)):
-        rsa_public_key = "0x" + bytes(rsa_public_key).hex()
+    rsa_public_key = _rsa_public_key_as_hex(rsa_public_key)
     return {
         "types": {
             **_eip712_domain_types(),
@@ -225,6 +246,36 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
         "message": {
             "rsaPublicKey": rsa_public_key,
             "address": address,
+        },
+    }
+
+
+def build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id):
+    """Build EIP-712 typed data for a signer of a contract asking for the contract's key.
+
+    address is the signer who signs, contract_address the contract whose key is asked for.
+    chain_id is required, unlike in build_onboard_user_typed_data: it is the chain whose ACL lists the
+    contract's signers, and must be the chain_id of the request this signature is sent with.
+    """
+    _require_chain_id(chain_id)
+    address = Web3.to_checksum_address(address)
+    contract_address = Web3.to_checksum_address(contract_address)
+    rsa_public_key = _rsa_public_key_as_hex(rsa_public_key)
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "OnboardContract": [
+                {"name": "rsaPublicKey", "type": "bytes"},
+                {"name": "address", "type": "address"},
+                {"name": "contractAddress", "type": "address"},
+            ],
+        },
+        "primaryType": "OnboardContract",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "rsaPublicKey": rsa_public_key,
+            "address": address,
+            "contractAddress": contract_address,
         },
     }
 
@@ -287,10 +338,7 @@ def build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id
 
     To check the evaluators' signatures, pass eip712_signed_message of this typed data to verify_signatures.
     """
-    # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
-    # always given as a number. A bool is an int in Python, so it is named.
-    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
-        raise ValueError("chain_id must be a non-negative int")
+    _require_chain_id(chain_id)
 
     handle_values = _handles_as_bytes32_hex(handles)
     if len(ciphertexts) != len(handle_values):
