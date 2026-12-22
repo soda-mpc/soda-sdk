@@ -4,7 +4,7 @@ import tempfile
 import os
 import copy
 from Crypto.Random import get_random_bytes
-from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_onboard_contract_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
+from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_onboard_contract_typed_data, build_encrypt_to_user_typed_data, build_encrypt_to_contract_typed_data,build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
 from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
 from eth_keys import keys
 from eth_utils import keccak
@@ -268,6 +268,49 @@ class TestMpcHelper(unittest.TestCase):
         for missing in (None, str(chain_id), True, -1):
             with self.assertRaises(ValueError):
                 build_onboard_contract_typed_data(rsa_public_key, address, contract_address, missing)
+
+        key = generate_ECDSA_private_key()
+        signature = sign_eip712(typed_data, key)
+        self.assertEqual(recover_address_from_eip712_signature(typed_data, signature), Account.from_key(key).address)
+
+    def test_encrypt_to_contract_typed_data(self):
+        """The request of a contract's signer for values encrypted to the contract's key.
+
+        bubble's user interactor test is pinned to the same digest as the shared vector.
+        """
+        vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "encryptToContract.json")
+        with open(vector_path) as f:
+            v = json.load(f)
+
+        def from_hex(value):
+            return bytes.fromhex(value[2:])
+
+        handles = [from_hex(handle) for handle in v["handles"]]
+        contract_address = from_hex(v["contractAddress"])
+        # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        expected_message = b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"])
+
+        chain_id = v["chainId"]
+        typed_data = build_encrypt_to_contract_typed_data(handles, contract_address, chain_id)
+        self.assertEqual(typed_data["domain"]["chainId"], chain_id)
+        message = eip712_signed_message(typed_data)
+        self.assertEqual(message, expected_message)
+        self.assertEqual(keccak(message), from_hex(v["digest"]))
+
+        # Handles given as ints sign the same message
+        as_ints = [int.from_bytes(handle, "big") for handle in handles]
+        self.assertEqual(eip712_signed_message(build_encrypt_to_contract_typed_data(as_ints, contract_address, chain_id)), expected_message)
+
+        # The request is not the signer's own encrypt-to-user request for the same handles on the same chain
+        as_user = eip712_signed_message(build_encrypt_to_user_typed_data(handles, owner=contract_address, chain_id=chain_id))
+        self.assertNotEqual(as_user, expected_message)
+
+        # The request is signed for one chain, and the chain must be given as a number
+        other_chain = eip712_signed_message(build_encrypt_to_contract_typed_data(handles, contract_address, chain_id + 1))
+        self.assertNotEqual(other_chain, expected_message)
+        for missing in (None, str(chain_id), True, -1):
+            with self.assertRaises(ValueError):
+                build_encrypt_to_contract_typed_data(handles, contract_address, missing)
 
         key = generate_ECDSA_private_key()
         signature = sign_eip712(typed_data, key)

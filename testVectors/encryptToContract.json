@@ -1,0 +1,23 @@
+{
+  "_comment": [
+    "Shared vector for the encrypt-to-contract EIP-712 digest, read by python/soda_python_sdk/test.py.",
+    "",
+    "The builder must match the typed data bubble's user interactor verifies when a signer of a contract asks",
+    "for values encrypted to the contract's key. This fixture pins the digest the builder must reach, and the two",
+    "intermediate hashes say which half diverged. bubble's user interactor test pins the same digest.",
+    "",
+    "The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId), on the",
+    "chain the request names, here 421614. Hashes were produced with eth_account and are confirmed by bubble's",
+    "own encoder."
+  ],
+  "handles": [
+    "0x1111111111111111111111111111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222222222222222222222222222"
+  ],
+  "contractAddress": "0x5555555555555555555555555555555555555555",
+  "chainId": 421614,
+  "typeString": "EncryptToContract(bytes32[] handles,address contractAddress)",
+  "domainSeparator": "0xdd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22",
+  "structHash": "0x31da03f8bbaa97bdcb2492200b81ab11d4b4478ce5b30e077137e18fda99fb23",
+  "digest": "0x7efaf983ef6190b6f4adeb4082fef3a3176ae58c33e05410d71bfcdf92284d8b"
+}

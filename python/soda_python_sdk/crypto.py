@@ -322,6 +322,33 @@ def build_encrypt_to_user_typed_data(handles, owner, chain_id):
     }
 
 
+def build_encrypt_to_contract_typed_data(handles, contract_address, chain_id):
+    """Build EIP-712 typed data for a signer of a contract asking for values encrypted to the contract's key.
+
+    contract_address is the contract the values are encrypted to. chain_id is required: it is the chain whose
+    ACL lists the contract's signers and the handles' permits, and must be the chain_id of the request this
+    signature is sent with.
+    """
+    _require_chain_id(chain_id)
+    contract_address = Web3.to_checksum_address(contract_address)
+    handle_values = _handles_as_bytes32_hex(handles)
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "EncryptToContract": [
+                {"name": "handles", "type": "bytes32[]"},
+                {"name": "contractAddress", "type": "address"},
+            ],
+        },
+        "primaryType": "EncryptToContract",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "handles": handle_values,
+            "contractAddress": contract_address,
+        },
+    }
+
+
 def build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id):
     """Build EIP-712 typed data for an encrypt-to-user result: what the evaluators sign over the reply.
 
