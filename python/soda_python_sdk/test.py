@@ -231,15 +231,23 @@ class TestMpcHelper(unittest.TestCase):
         # The signed message is 0x19 0x01, then the domain separator, then the struct hash
         expected_message = b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"])
 
-        typed_data = build_onboard_contract_typed_data(rsa_public_key, address, contract_address)
-        self.assertEqual(typed_data["domain"]["chainId"], v["chainId"])
+        chain_id = v["chainId"]
+        typed_data = build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id)
+        self.assertEqual(typed_data["domain"]["chainId"], chain_id)
         message = eip712_signed_message(typed_data)
         self.assertEqual(message, expected_message)
         self.assertEqual(keccak(message), from_hex(v["digest"]))
 
         # The signer and the contract are not interchangeable
-        swapped = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, contract_address, address))
+        swapped = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, contract_address, address, chain_id))
         self.assertNotEqual(swapped, expected_message)
+
+        # The request is signed for one chain, and the chain must be given as a number
+        other_chain = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id + 1))
+        self.assertNotEqual(other_chain, expected_message)
+        for missing in (None, str(chain_id), True, -1):
+            with self.assertRaises(ValueError):
+                build_onboard_contract_typed_data(rsa_public_key, address, contract_address, missing)
 
         key = generate_ECDSA_private_key()
         signature = sign_eip712(typed_data, key)

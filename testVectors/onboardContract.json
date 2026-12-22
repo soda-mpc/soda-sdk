@@ -8,15 +8,16 @@
     "builder must reach, and the two intermediate hashes say which half diverged. bubble's user interactor and",
     "KMS tests pin the same digest.",
     "",
-    "The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId), with chain",
-    "id 0 as for onboarding a user. Hashes were produced with eth_account and are confirmed by ethers."
+    "The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId), on the",
+    "chain the request names, here 421614. Hashes were produced with bubble's own encoder and are confirmed by",
+    "eth_account and ethers."
   ],
   "rsaPublicKey": "0x333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333",
   "address": "0x4444444444444444444444444444444444444444",
   "contractAddress": "0x5555555555555555555555555555555555555555",
-  "chainId": 0,
+  "chainId": 421614,
   "typeString": "OnboardContract(bytes rsaPublicKey,address address,address contractAddress)",
-  "domainSeparator": "0x8febba45100bbffa3128b55bdf94ada0cb5eaa9b1828543737f1f6dc074bd533",
+  "domainSeparator": "0xdd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22",
   "structHash": "0xbb1dc52b7b0aa612311796ecabbb185139f975615ff49f1e1f6e57d1f5329dd0",
-  "digest": "0x67efccc68d739d7cac0559e99ad7c8da7c99985c11360d5421b19649ccec7ade"
+  "digest": "0x90d30080bbd937c1e1df812a7f7f8118cc54afae8de1aa6f2f22a20aee127bbb"
 }

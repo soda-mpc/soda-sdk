@@ -229,12 +229,17 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     }
 
 
-def build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id=0):
+def build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id):
     """Build EIP-712 typed data for a signer of a contract asking for the contract's key.
 
     address is the signer who signs, contract_address the contract whose key is asked for.
-    chain_id defaults to 0 for the same reason as in build_onboard_user_typed_data.
+    chain_id is required, unlike in build_onboard_user_typed_data: it is the chain whose ACL lists the
+    contract's signers, and must be the chain_id of the request this signature is sent with.
     """
+    # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
+    # always given as a number. A bool is an int in Python, so it is named.
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
+        raise ValueError("chain_id must be a non-negative int")
     address = Web3.to_checksum_address(address)
     contract_address = Web3.to_checksum_address(contract_address)
     if isinstance(rsa_public_key, (bytes, bytearray)):

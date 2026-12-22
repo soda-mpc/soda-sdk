@@ -259,8 +259,14 @@ export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = 0) {
 }
 
 // For a signer of a contract asking for the contract's key: address is the signer who signs, contractAddress
-// the contract whose key is asked for. chainId defaults to 0 for the same reason as in buildOnboardUserTypedData.
-export function buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, chainId = 0) {
+// the contract whose key is asked for. chainId is required, unlike in buildOnboardUserTypedData: it is the chain
+// whose ACL lists the contract's signers, and must be the chain id of the request this signature is sent with.
+export function buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, chainId) {
+    // A missing chainId would not fail later: the domain is hashed without the field, and the message would
+    // bind no chain. A string is refused too, so the chain is always given as a number.
+    if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
+        throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
+    }
     return {
         types: {
             ...buildEIP712DomainTypes(),

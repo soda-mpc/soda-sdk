@@ -242,15 +242,22 @@ describe('Crypto Tests', () => {
         // The signed message is 0x19 0x01, then the domain separator, then the struct hash
         const expectedMessage = '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2);
 
-        const typedData = buildOnboardContractTypedData(rsaPublicKey, address, contractAddress);
+        const typedData = buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId);
         assert.strictEqual(typedData.domain.chainId, v.chainId);
         const message = eip712SignedMessage(typedData);
         assert.strictEqual(message.toString('hex'), expectedMessage);
         assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), v.digest.slice(2));
 
         // The signer and the contract are not interchangeable
-        const swapped = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, contractAddress, address));
+        const swapped = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, contractAddress, address, v.chainId));
         assert.notStrictEqual(swapped.toString('hex'), expectedMessage);
+
+        // The request is signed for one chain, and the chain must be given
+        const otherChain = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId + 1));
+        assert.notStrictEqual(otherChain.toString('hex'), expectedMessage);
+        for (const missing of [undefined, null, String(v.chainId), -1]) {
+            assert.throws(() => buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, missing), /chainId must be/);
+        }
 
         const key = generateECDSAPrivateKey();
         const wallet = new ethers.Wallet(ethers.hexlify(key));
