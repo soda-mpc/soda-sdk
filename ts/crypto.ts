@@ -16,6 +16,7 @@ export const EC_PUBLIC_KEY_SIZE = 65; // Uncompressed public key (0x04 + X + Y)
 export const BYTES32_SIZE = 32; // size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
 export const EIP712_DOMAIN_NAME = "SodaLabs MPC";
 export const EIP712_DOMAIN_VERSION = "1";
+export const ONBOARD_USER_CHAIN_ID = 0; // the chain id of an onboard-user request, which names no chain
 
 /**
  * Encrypts a plaintext using AES encryption with a given key.
@@ -286,8 +287,14 @@ function buildEIP712DomainTypes() {
  * reused across every chain, so there is no chain to bind it to. Contrast with
  * buildEncryptToUserTypedData, where the handle belongs to a specific chain and
  * chainId is therefore required.
+ *
+ * bubble verifies the signature under chain 0, so no other chainId is accepted.
  */
-export function buildOnboardUserTypedData(rsaPublicKey: Buffer, address: Buffer, chainId = 0) {
+export function buildOnboardUserTypedData(rsaPublicKey: Buffer, address: Buffer, chainId = ONBOARD_USER_CHAIN_ID) {
+    requireChainId(chainId);
+    if (chainId !== ONBOARD_USER_CHAIN_ID) {
+        throw new Error(`chainId must be ${ONBOARD_USER_CHAIN_ID} for an onboard-user request, got ${chainId}`);
+    }
     return {
         types: {
             ...buildEIP712DomainTypes(),
@@ -338,6 +345,7 @@ export function buildOnboardContractTypedData(rsaPublicKey: Buffer, address: Buf
  * Builds EIP-712 typed data for encrypt-to-user requests (eth_signTypedData_v4 format).
  */
 export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | null, chainId: number) {
+    requireChainId(chainId);
     const ownerAddress = owner && owner.length > 0
         ? ethers.getAddress(ethers.hexlify(owner))
         : ethers.ZeroAddress;
@@ -469,6 +477,7 @@ export function buildTransientInsertPermissionTypedData(
     chainId: number,
     verifyingContract: Buffer | string,
 ) {
+    requireChainId(chainId);
     // A number above MAX_SAFE_INTEGER is already rounded before BigInt sees it and would sign the wrong nonce.
     if (typeof nonce === "number" && !Number.isSafeInteger(nonce)) {
         throw new Error("nonce must be a safe integer; pass a bigint or string for larger values");
@@ -527,6 +536,7 @@ function hexOfSize(value: Buffer, size: number, name: string): string {
  * of the request: bubble reads it from the token.
  */
 export function buildBurnNoteTypedData(xCiphertext: Buffer, qCiphertext: Buffer, y: bigint, token: Buffer, user: Buffer, chainId: number) {
+    requireChainId(chainId);
     const xHex = hexOfSize(xCiphertext, BYTES32_SIZE, "xCiphertext");
     const qHex = hexOfSize(qCiphertext, 2 * BYTES32_SIZE, "qCiphertext");
     // A number would round y above 2^53 before any check could see it, so only a bigint is accepted.

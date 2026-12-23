@@ -256,7 +256,7 @@ describe('Crypto Tests', () => {
         // The request is signed for one chain, and the chain must be given
         const otherChain = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId + 1));
         assert.notStrictEqual(otherChain.toString('hex'), expectedMessage);
-        for (const missing of [undefined, null, String(v.chainId), -1]) {
+        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
             assert.throws(() => buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, missing), /chainId must be/);
         }
 
@@ -289,7 +289,7 @@ describe('Crypto Tests', () => {
         // The request is signed for one chain, and the chain must be given
         const otherChain = eip712SignedMessage(buildEncryptToContractTypedData(handles, contractAddress, v.chainId + 1));
         assert.notStrictEqual(otherChain.toString('hex'), expectedMessage);
-        for (const missing of [undefined, null, String(v.chainId), -1]) {
+        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
             assert.throws(() => buildEncryptToContractTypedData(handles, contractAddress, missing), /chainId must be/);
         }
 
@@ -301,6 +301,32 @@ describe('Crypto Tests', () => {
         const wallet = new ethers.Wallet(ethers.hexlify(key));
         const signature = await signEIP712(typedData, key);
         assert.strictEqual(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase(), wallet.address.toLowerCase());
+    });
+
+    // The builders whose tests are not bound to a vector refuse the same chain ids as the others
+    it('should refuse a chain id that names no chain in every typed-data builder', () => {
+        const chainId = 421614;
+        const address = Buffer.alloc(ADDRESS_SIZE, 0x66);
+        const word = Buffer.alloc(32, 0x11);
+        const { publicKey } = generateRSAKeyPair();
+        const builders = {
+            'encrypt to user': (chain) => buildEncryptToUserTypedData([word], null, chain),
+            'transient insert': (chain) => buildTransientInsertPermissionTypedData(0n, address, address, chain, address),
+            'burn note': (chain) => buildBurnNoteTypedData(word, Buffer.alloc(64, 0x12), 0n, address, address, chain),
+        };
+        for (const [name, build] of Object.entries(builders)) {
+            assert.strictEqual(build(chainId).domain.chainId, chainId, name);
+            for (const badChainId of [undefined, null, String(chainId), -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+                assert.throws(() => build(badChainId), /chainId must be/, `${name} with ${String(badChainId)}`);
+            }
+        }
+
+        // Onboarding names no chain: chain 0 is the default and the only chain id accepted
+        assert.strictEqual(buildOnboardUserTypedData(publicKey, address).domain.chainId, 0);
+        assert.strictEqual(buildOnboardUserTypedData(publicKey, address, 0).domain.chainId, 0);
+        for (const badChainId of [chainId, null, '0', -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+            assert.throws(() => buildOnboardUserTypedData(publicKey, address, badChainId), /chainId must be/, String(badChainId));
+        }
     });
 
     it('should sign and recover the EIP712 encrypt-to-user signature', async () => {
@@ -383,7 +409,7 @@ describe('Crypto Tests', () => {
         assert.throws(() => buildEncryptToUserResultTypedData(handles, Buffer.alloc(ADDRESS_SIZE + 1, 0x66), ciphertexts, chainId));
 
         // A chain that is missing or not a number is refused when the typed data is built
-        for (const badChainId of [undefined, null, '421614', -1, 1.5, NaN]) {
+        for (const badChainId of [undefined, null, '421614', -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
             assert.throws(() => buildEncryptToUserResultTypedData(handles, user, ciphertexts, badChainId), /chainId/);
         }
     });

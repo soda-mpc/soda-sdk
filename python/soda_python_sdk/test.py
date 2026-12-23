@@ -5,7 +5,7 @@ import os
 import copy
 from Crypto.Random import get_random_bytes
 from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_onboard_contract_typed_data, build_encrypt_to_user_typed_data, build_encrypt_to_contract_typed_data,build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
-from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, keccak256
+from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, MAX_CHAIN_ID, keccak256
 from eth_keys import keys
 from eth_utils import keccak
 from web3 import Account
@@ -265,7 +265,7 @@ class TestMpcHelper(unittest.TestCase):
         # The request is signed for one chain, and the chain must be given as a number
         other_chain = eip712_signed_message(build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id + 1))
         self.assertNotEqual(other_chain, expected_message)
-        for missing in (None, str(chain_id), True, -1):
+        for missing in (None, str(chain_id), True, -1, MAX_CHAIN_ID + 1):
             with self.assertRaises(ValueError):
                 build_onboard_contract_typed_data(rsa_public_key, address, contract_address, missing)
 
@@ -308,13 +308,45 @@ class TestMpcHelper(unittest.TestCase):
         # The request is signed for one chain, and the chain must be given as a number
         other_chain = eip712_signed_message(build_encrypt_to_contract_typed_data(handles, contract_address, chain_id + 1))
         self.assertNotEqual(other_chain, expected_message)
-        for missing in (None, str(chain_id), True, -1):
+        for missing in (None, str(chain_id), True, -1, MAX_CHAIN_ID + 1):
             with self.assertRaises(ValueError):
                 build_encrypt_to_contract_typed_data(handles, contract_address, missing)
+
+        # A handle or a contract address of the wrong size is refused
+        with self.assertRaises(ValueError):
+            build_encrypt_to_contract_typed_data([handles[0][1:]], contract_address, chain_id)
+        with self.assertRaises(ValueError):
+            build_encrypt_to_contract_typed_data(handles, contract_address[1:], chain_id)
 
         key = generate_ECDSA_private_key()
         signature = sign_eip712(typed_data, key)
         self.assertEqual(recover_address_from_eip712_signature(typed_data, signature), Account.from_key(key).address)
+
+    def test_typed_data_builders_refuse_a_chain_id_that_names_no_chain(self):
+        """The builders whose tests are not bound to a vector refuse the same chain ids as the others."""
+        chain_id = 421614
+        address = bytes([0x66]) * ADDRESS_SIZE
+        word = bytes([0x11]) * BYTES32_SIZE
+        _, rsa_public_key = generate_rsa_keypair()
+        builders = {
+            "encrypt to user": lambda chain: build_encrypt_to_user_typed_data([word], None, chain),
+            "transient insert": lambda chain: build_transient_insert_permission_typed_data(0, address, address, chain, address),
+            "burn note": lambda chain: build_burn_note_typed_data(word, word * 2, 0, address, address, chain),
+        }
+        for name, build in builders.items():
+            self.assertEqual(build(chain_id)["domain"]["chainId"], chain_id)
+            for bad_chain_id in (None, str(chain_id), -1, 1.5, True, MAX_CHAIN_ID + 1):
+                with self.subTest(builder=name, chain_id=bad_chain_id):
+                    with self.assertRaisesRegex(ValueError, "chain_id"):
+                        build(bad_chain_id)
+
+        # Onboarding names no chain: chain 0 is the default and the only chain id accepted
+        self.assertEqual(build_onboard_user_typed_data(rsa_public_key, address)["domain"]["chainId"], 0)
+        self.assertEqual(build_onboard_user_typed_data(rsa_public_key, address, 0)["domain"]["chainId"], 0)
+        for bad_chain_id in (chain_id, None, "0", -1, 0.0, False, MAX_CHAIN_ID + 1):
+            with self.subTest(builder="onboard user", chain_id=bad_chain_id):
+                with self.assertRaisesRegex(ValueError, "chain_id"):
+                    build_onboard_user_typed_data(rsa_public_key, address, bad_chain_id)
 
     def test_recover_address_from_eip712_signature_encrypt(self):
         key = generate_ECDSA_private_key()
@@ -418,7 +450,7 @@ class TestMpcHelper(unittest.TestCase):
             build_encrypt_to_user_typed_data([False], owner=None, chain_id=chain_id)
 
         # A chain that is missing or not a number is refused when the typed data is built
-        for bad_chain_id in (None, "421614", -1, 1.5, True):
+        for bad_chain_id in (None, "421614", -1, 1.5, True, MAX_CHAIN_ID + 1):
             with self.subTest(chain_id=bad_chain_id):
                 with self.assertRaisesRegex(ValueError, "chain_id"):
                     build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, bad_chain_id)
