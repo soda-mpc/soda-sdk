@@ -22,6 +22,11 @@ KEY_SIZE = 32
 MAX_PLAINTEXT_BIT_SIZE = 256
 SIGNATURE_SIZE = 65
 EC_PUBLIC_KEY_SIZE = 65
+# The largest chain id a typed-data builder takes: the largest integer a JS number holds exactly, so that the
+# builders of the three languages take the same chain ids
+MAX_CHAIN_ID = 2 ** 53 - 1
+# The chain id of an onboard-user request, which names no chain
+ONBOARD_USER_CHAIN_ID = 0
 BYTES32_SIZE = 32  # size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
 EIP712_DOMAIN_NAME = "SodaLabs MPC"
 EIP712_DOMAIN_VERSION = "1"
@@ -139,8 +144,8 @@ def generate_ECDSA_private_key():
     private_key = ECC.generate(curve='P-256')
 
 
-    # Get the raw bytes of the private key
-    return private_key.d.to_bytes(private_key.d.size_in_bytes(), byteorder='big')
+    # Get the raw bytes of the private key, at its full size: a key with a leading zero byte keeps it
+    return private_key.d.to_bytes(KEY_SIZE, byteorder='big')
 
 
 def validate_input_lengths(sender, addr, ct, key):
@@ -204,8 +209,8 @@ def _require_chain_id(chain_id):
     """Raise ValueError unless chain_id is an int that names a chain."""
     # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
     # always given as a number. A bool is an int in Python, so it is named.
-    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or chain_id < 0:
-        raise ValueError("chain_id must be a non-negative int")
+    if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 <= chain_id <= MAX_CHAIN_ID:
+        raise ValueError(f"chain_id must be an int from 0 to {MAX_CHAIN_ID}")
 
 
 def _rsa_public_key_as_hex(rsa_public_key):
@@ -221,7 +226,7 @@ def _rsa_public_key_as_hex(rsa_public_key):
     raise ValueError(f"rsa_public_key must be bytes or a 0x-prefixed hex string, got {got}")
 
 
-def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
+def build_onboard_user_typed_data(rsa_public_key, address, chain_id=ONBOARD_USER_CHAIN_ID):
     """Build EIP-712 typed data for user onboarding.
 
     chain_id defaults to 0 on purpose: onboarding is a bubble-level identity
@@ -230,7 +235,12 @@ def build_onboard_user_typed_data(rsa_public_key, address, chain_id=0):
     is reused across every chain, so there is no chain to bind it to. Contrast
     with build_encrypt_to_user_typed_data, where the handle belongs to a
     specific chain and chain_id is therefore required.
+
+    bubble verifies the signature under chain 0, so no other chain_id is accepted.
     """
+    _require_chain_id(chain_id)
+    if chain_id != ONBOARD_USER_CHAIN_ID:
+        raise ValueError(f"chain_id must be {ONBOARD_USER_CHAIN_ID} for an onboard-user request, got {chain_id}")
     address = Web3.to_checksum_address(address)
     rsa_public_key = _rsa_public_key_as_hex(rsa_public_key)
     return {
@@ -298,6 +308,7 @@ def _handles_as_bytes32_hex(handles):
 
 def build_encrypt_to_user_typed_data(handles, owner, chain_id):
     """Build EIP-712 typed data for encrypt-to-user requests."""
+    _require_chain_id(chain_id)
     if not owner:
         owner = "0x" + "0" * (ADDRESS_SIZE * 2)
     else:
@@ -318,6 +329,33 @@ def build_encrypt_to_user_typed_data(handles, owner, chain_id):
         "message": {
             "handles": handle_values,
             "owner": owner,
+        },
+    }
+
+
+def build_encrypt_to_contract_typed_data(handles, contract_address, chain_id):
+    """Build EIP-712 typed data for a signer of a contract asking for values encrypted to the contract's key.
+
+    contract_address is the contract the values are encrypted to. chain_id is required: it is the chain whose
+    ACL lists the contract's signers and the handles' permits, and must be the chain_id of the request this
+    signature is sent with.
+    """
+    _require_chain_id(chain_id)
+    contract_address = Web3.to_checksum_address(contract_address)
+    handle_values = _handles_as_bytes32_hex(handles)
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "EncryptToContract": [
+                {"name": "handles", "type": "bytes32[]"},
+                {"name": "contractAddress", "type": "address"},
+            ],
+        },
+        "primaryType": "EncryptToContract",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "handles": handle_values,
+            "contractAddress": contract_address,
         },
     }
 
@@ -395,6 +433,7 @@ def build_transient_insert_permission_typed_data(nonce, user, contract_address, 
     `nonce` is an int. Python ints are exact at any size, so unlike the JS/TS builders, which also take a
     bigint or string because a JS number is unsafe above 2**53, there is no string form here.
     """
+    _require_chain_id(chain_id)
     if not isinstance(nonce, int) or not 0 <= nonce < 2 ** 256:
         raise ValueError("nonce must be an integer that fits in uint256")
     return {
@@ -433,6 +472,7 @@ def build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain
     user (64 bytes), y the note's y as an int (a uint128), token and user addresses. The key is not part of
     the request: bubble reads it from the token.
     """
+    _require_chain_id(chain_id)
     if len(x_ciphertext) != BYTES32_SIZE:
         raise ValueError(f"x_ciphertext must be exactly {BYTES32_SIZE} bytes, got {len(x_ciphertext)}")
     if len(q_ciphertext) != 2 * BYTES32_SIZE:

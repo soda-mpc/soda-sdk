@@ -7,7 +7,7 @@ import {
     generateECDSAPrivateKey, generateRSAKeyPair, getFuncSig, HEX_BASE, prepareIT, prepareMessage, signIT, prepareIT256, writeBigUInt256BE, CT_SIZE,
     verifySignatures, extractSignatureComponents, KEY_SIZE, SIGNATURE_SIZE,
     loadAesKey, writeAesKey, signEIP712, buildOnboardUserTypedData, buildOnboardContractTypedData,
-    buildEncryptToUserTypedData,
+    buildEncryptToUserTypedData, buildEncryptToContractTypedData,
     buildTransientInsertPermissionTypedData, buildBurnNoteTypedData, recoverAddressFromEIP712Signature,
     buildEncryptToUserResultTypedData, eip712SignedMessage
 } from "./crypto"
@@ -32,6 +32,7 @@ const VECTORS_PATH = path.join(__dirname, '../testVectors/signerCounting.json');
 const GRANT_VECTOR_PATH = path.join(__dirname, '../testVectors/transientInsertGrant.json');
 const RESULT_VECTOR_PATH = path.join(__dirname, '../testVectors/encryptToUserResult.json');
 const ONBOARD_CONTRACT_VECTOR_PATH = path.join(__dirname, '../testVectors/onboardContract.json');
+const ENCRYPT_TO_CONTRACT_VECTOR_PATH = path.join(__dirname, '../testVectors/encryptToContract.json');
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import {ethers} from "ethers";
@@ -264,7 +265,7 @@ describe('Crypto Tests', () => {
         // The request is signed for one chain, and the chain must be given
         const otherChain = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId + 1));
         expect(otherChain.toString('hex')).not.toBe(expectedMessage);
-        for (const missing of [undefined, null, String(v.chainId), -1]) {
+        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
             expect(() => buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, missing as unknown as number)).toThrow(/chainId must be/);
         }
 
@@ -272,6 +273,69 @@ describe('Crypto Tests', () => {
         const wallet = new ethers.Wallet(ethers.hexlify(key));
         const signature = await signEIP712(typedData, key);
         expect(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase()).toBe(wallet.address.toLowerCase());
+    });
+
+    // The request of a contract's signer for values encrypted to the contract's key. The shared vector is the one
+    // the js/ and python/ suites read, and bubble's user interactor test is pinned to the same digest.
+    it('should build the encrypt-to-contract request a signer signs', async () => {
+        const v = JSON.parse(fs.readFileSync(ENCRYPT_TO_CONTRACT_VECTOR_PATH, 'utf8'));
+        const fromHex = (value: string) => Buffer.from(value.slice(2), 'hex');
+        const handles: Buffer[] = v.handles.map(fromHex);
+        const contractAddress = fromHex(v.contractAddress);
+        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        const expectedMessage = '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2);
+
+        const typedData = buildEncryptToContractTypedData(handles, contractAddress, v.chainId);
+        expect(typedData.domain.chainId).toBe(v.chainId);
+        const message = eip712SignedMessage(typedData);
+        expect(message.toString('hex')).toBe(expectedMessage);
+        expect(keccak256(message).toString('hex')).toBe(v.digest.slice(2));
+
+        // The request is not the signer's own encrypt-to-user request for the same handles on the same chain
+        const asUser = eip712SignedMessage(buildEncryptToUserTypedData(handles, contractAddress, v.chainId));
+        expect(asUser.toString('hex')).not.toBe(expectedMessage);
+
+        // The request is signed for one chain, and the chain must be given
+        const otherChain = eip712SignedMessage(buildEncryptToContractTypedData(handles, contractAddress, v.chainId + 1));
+        expect(otherChain.toString('hex')).not.toBe(expectedMessage);
+        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
+            expect(() => buildEncryptToContractTypedData(handles, contractAddress, missing as unknown as number)).toThrow(/chainId must be/);
+        }
+
+        // A handle or a contract address of the wrong size is refused
+        expect(() => buildEncryptToContractTypedData([handles[0].subarray(1)], contractAddress, v.chainId)).toThrow(/handles\[0\] must be/);
+        expect(() => buildEncryptToContractTypedData(handles, contractAddress.subarray(1), v.chainId)).toThrow(/contractAddress must be/);
+
+        const key = generateECDSAPrivateKey();
+        const wallet = new ethers.Wallet(ethers.hexlify(key));
+        const signature = await signEIP712(typedData, key);
+        expect(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase()).toBe(wallet.address.toLowerCase());
+    });
+
+    // The builders whose tests are not bound to a vector refuse the same chain ids as the others
+    it('should refuse a chain id that names no chain in every typed-data builder', () => {
+        const chainId = 421614;
+        const address = Buffer.alloc(ADDRESS_SIZE, 0x66);
+        const word = Buffer.alloc(32, 0x11);
+        const { publicKey } = generateRSAKeyPair();
+        const builders: Record<string, (chain: number) => { domain: { chainId: number } }> = {
+            'encrypt to user': (chain) => buildEncryptToUserTypedData([word], null, chain),
+            'transient insert': (chain) => buildTransientInsertPermissionTypedData(0n, address, address, chain, address),
+            'burn note': (chain) => buildBurnNoteTypedData(word, Buffer.alloc(64, 0x12), 0n, address, address, chain),
+        };
+        for (const build of Object.values(builders)) {
+            expect(build(chainId).domain.chainId).toBe(chainId);
+            for (const badChainId of [undefined, null, String(chainId), -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+                expect(() => build(badChainId as unknown as number)).toThrow(/chainId must be/);
+            }
+        }
+
+        // Onboarding names no chain: chain 0 is the default and the only chain id accepted
+        expect(buildOnboardUserTypedData(publicKey, address).domain.chainId).toBe(0);
+        expect(buildOnboardUserTypedData(publicKey, address, 0).domain.chainId).toBe(0);
+        for (const badChainId of [chainId, null, '0', -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
+            expect(() => buildOnboardUserTypedData(publicKey, address, badChainId as unknown as number)).toThrow(/chainId must be/);
+        }
     });
 
     it('should sign and recover the EIP712 encrypt-to-user signature', async () => {
@@ -353,7 +417,7 @@ describe('Crypto Tests', () => {
         expect(() => buildEncryptToUserResultTypedData(handles, Buffer.alloc(ADDRESS_SIZE + 1, 0x66), ciphertexts, chainId)).toThrow();
 
         // A chain that is missing or not a number is refused when the typed data is built
-        for (const badChainId of [undefined, null, '421614', -1, 1.5, NaN]) {
+        for (const badChainId of [undefined, null, '421614', -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
             expect(() => buildEncryptToUserResultTypedData(handles, user, ciphertexts, badChainId as any)).toThrow(/chainId/);
         }
     });

@@ -18,6 +18,7 @@ export const EC_PUBLIC_KEY_SIZE = 65; // Uncompressed public key (0x04 + X + Y)
 export const BYTES32_SIZE = 32; // size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
 export const EIP712_DOMAIN_NAME = "SodaLabs MPC";
 export const EIP712_DOMAIN_VERSION = "1";
+export const ONBOARD_USER_CHAIN_ID = 0; // the chain id of an onboard-user request, which names no chain
 
 export function encrypt(key, plaintext) {
     
@@ -249,7 +250,12 @@ function buildEIP712DomainTypes() {
 // reused across every chain, so there is no chain to bind it to. Contrast with
 // buildEncryptToUserTypedData, where the handle belongs to a specific chain and
 // chainId is therefore required.
-export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = 0) {
+// bubble verifies the signature under chain 0, so no other chainId is accepted.
+export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = ONBOARD_USER_CHAIN_ID) {
+    requireChainId(chainId);
+    if (chainId !== ONBOARD_USER_CHAIN_ID) {
+        throw new Error(`chainId must be ${ONBOARD_USER_CHAIN_ID} for an onboard-user request, got ${chainId}`);
+    }
     return {
         types: {
             ...buildEIP712DomainTypes(),
@@ -292,6 +298,7 @@ export function buildOnboardContractTypedData(rsaPublicKey, address, contractAdd
 }
 
 export function buildEncryptToUserTypedData(handles, owner, chainId) {
+    requireChainId(chainId);
     const ownerAddress = owner && owner.length > 0
         ? ethers.getAddress(ethers.hexlify(owner))
         : ethers.ZeroAddress;
@@ -315,6 +322,28 @@ export function buildEncryptToUserTypedData(handles, owner, chainId) {
                 return hex;
             }),
             owner: ownerAddress,
+        },
+    };
+}
+
+// For a signer of a contract asking for values encrypted to the contract's key: contractAddress is the contract
+// the handles are permitted to. chainId is the chain whose ACL lists the contract's signers and the handles'
+// permits, and must be the chain id of the request this signature is sent with.
+export function buildEncryptToContractTypedData(handles, contractAddress, chainId) {
+    requireChainId(chainId);
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            EncryptToContract: [
+                { name: "handles", type: "bytes32[]" },
+                { name: "contractAddress", type: "address" },
+            ],
+        },
+        primaryType: "EncryptToContract",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
+            contractAddress: ethers.getAddress(hexOfSize(contractAddress, ADDRESS_SIZE, "contractAddress")),
         },
     };
 }
@@ -394,6 +423,7 @@ function buildTransientInsertEIP712DomainTypes() {
  * @param {Buffer|string} verifyingContract - The GCACL proxy address.
  */
 export function buildTransientInsertPermissionTypedData(nonce, user, contractAddress, chainId, verifyingContract) {
+    requireChainId(chainId);
     // A number above MAX_SAFE_INTEGER is already rounded before BigInt sees it and would sign the wrong nonce.
     if (typeof nonce === "number" && !Number.isSafeInteger(nonce)) {
         throw new Error("nonce must be a safe integer; pass a bigint or string for larger values");
@@ -450,6 +480,7 @@ function hexOfSize(value, size, name) {
 // user (64 bytes), y the note's y (a uint128, as a bigint), token and user addresses (20 bytes each). The
 // key is not part of the request: bubble reads it from the token.
 export function buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token, user, chainId) {
+    requireChainId(chainId);
     const xHex = hexOfSize(xCiphertext, BYTES32_SIZE, "xCiphertext");
     const qHex = hexOfSize(qCiphertext, 2 * BYTES32_SIZE, "qCiphertext");
     // A number would round y above 2^53 before any check could see it, so only a bigint is accepted.
