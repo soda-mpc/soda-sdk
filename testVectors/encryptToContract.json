@@ -1,6 +1,7 @@
 {
   "_comment": [
-    "Shared vector for the encrypt-to-contract EIP-712 digest, read by python/soda_python_sdk/test.py.",
+    "Shared vector for the encrypt-to-contract EIP-712 digest, read by js/test.mjs, ts/crypto.test.ts and",
+    "python/soda_python_sdk/test.py.",
     "",
     "The builder must match the typed data bubble's user interactor verifies when a signer of a contract asks",
     "for values encrypted to the contract's key. This fixture pins the digest the builder must reach, and the two",

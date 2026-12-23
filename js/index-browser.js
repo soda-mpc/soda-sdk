@@ -10,6 +10,7 @@ export {
     buildOnboardUserTypedData,
     buildOnboardContractTypedData,
     buildEncryptToUserTypedData,
+    buildEncryptToContractTypedData,
     buildEncryptToUserResultTypedData,
     buildTransientInsertPermissionTypedData,
     buildBurnNoteTypedData,

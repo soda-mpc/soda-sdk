@@ -366,6 +366,33 @@ export function buildEncryptToUserTypedData(handles: Buffer[], owner: Buffer | n
 }
 
 /**
+ * Builds EIP-712 typed data for a signer of a contract asking for values encrypted to the contract's key
+ * (eth_signTypedData_v4 format).
+ *
+ * contractAddress is the contract the handles are permitted to. chainId is the chain whose ACL lists the
+ * contract's signers and the handles' permits, and must be the chain id of the request this signature is sent
+ * with.
+ */
+export function buildEncryptToContractTypedData(handles: Buffer[], contractAddress: Buffer, chainId: number) {
+    requireChainId(chainId);
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            EncryptToContract: [
+                { name: "handles", type: "bytes32[]" },
+                { name: "contractAddress", type: "address" },
+            ],
+        },
+        primaryType: "EncryptToContract",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
+            contractAddress: ethers.getAddress(hexOfSize(contractAddress, ADDRESS_SIZE, "contractAddress")),
+        },
+    };
+}
+
+/**
  * Builds EIP-712 typed data for an encrypt-to-user result: what the evaluators sign over the reply.
  *
  * It is bubble's request domain, like buildEncryptToUserTypedData, on the chain the request named, so `chainId`
@@ -534,6 +561,7 @@ export type EIP712TypedData =
     | ReturnType<typeof buildOnboardUserTypedData>
     | ReturnType<typeof buildOnboardContractTypedData>
     | ReturnType<typeof buildEncryptToUserTypedData> | ReturnType<typeof buildBurnNoteTypedData>
+    | ReturnType<typeof buildEncryptToContractTypedData>
     | ReturnType<typeof buildEncryptToUserResultTypedData>
     | ReturnType<typeof buildTransientInsertPermissionTypedData>;
 
