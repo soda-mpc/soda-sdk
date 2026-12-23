@@ -1,8 +1,10 @@
 import unittest
+from unittest import mock
 import json
 import tempfile
 import os
 import copy
+from Crypto.PublicKey import ECC
 from Crypto.Random import get_random_bytes
 from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_onboard_contract_typed_data, build_encrypt_to_user_typed_data, build_encrypt_to_contract_typed_data,build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
 from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, MAX_CHAIN_ID, keccak256
@@ -128,6 +130,13 @@ class TestMpcHelper(unittest.TestCase):
         # Expect an error to be thrown when writing the key
         with self.assertRaises(ValueError):
             decrypt(invalid_key, get_random_bytes(3), get_random_bytes(3))
+
+    def test_generated_ecdsa_key_is_32_bytes(self):
+        """A key whose number is small keeps its leading zero bytes."""
+        small_key = ECC.construct(curve='P-256', d=1)
+        with mock.patch('crypto.ECC.generate', return_value=small_key):
+            key = generate_ECDSA_private_key()
+        self.assertEqual(key, bytes(KEY_SIZE - 1) + b'\x01')
 
     def test_signature(self):
         # Arrange
