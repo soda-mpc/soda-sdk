@@ -144,8 +144,8 @@ def generate_ECDSA_private_key():
     private_key = ECC.generate(curve='P-256')
 
 
-    # Get the raw bytes of the private key
-    return private_key.d.to_bytes(private_key.d.size_in_bytes(), byteorder='big')
+    # Get the raw bytes of the private key, at its full size: a key with a leading zero byte keeps it
+    return private_key.d.to_bytes(KEY_SIZE, byteorder='big')
 
 
 def validate_input_lengths(sender, addr, ct, key):
