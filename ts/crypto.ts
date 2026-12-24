@@ -259,9 +259,10 @@ function buildEIP712Domain(chainId: number) {
     };
 }
 
-// Throws unless chainId is a number that names a chain. A missing chainId would not fail later: the domain is
-// hashed without the field, and the message would bind no chain. A string is refused too, so the chain is
-// always given as a number.
+// Throws unless chainId is a number that is a non-negative safe integer. 0 names no chain: it is the value a
+// request that is bound to no chain, such as a user's onboarding, is signed with. A missing chainId would not
+// fail later: the domain is hashed without the field, and the message would bind no chain. A string is refused
+// too, so the chain is always given as a number.
 function requireChainId(chainId: number) {
     if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
         throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);

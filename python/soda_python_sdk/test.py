@@ -223,13 +223,15 @@ class TestMpcHelper(unittest.TestCase):
 
     def test_onboard_typed_data_takes_the_rsa_key_as_bytes_or_0x_hex(self):
         """The onboard builder hashes the RSA key's bytes: given as bytes or as 0x-prefixed hex it builds the
-        same typed data, and anything else, which would be hashed as text, is refused."""
+        same typed data, and an empty key or anything else, which would be hashed as text, is refused."""
         rsa_public_key = bytes([0x33]) * 48
         address = bytes([0x44]) * ADDRESS_SIZE
         from_bytes = build_onboard_user_typed_data(rsa_public_key, address)
         self.assertEqual(build_onboard_user_typed_data(bytearray(rsa_public_key), address), from_bytes)
         self.assertEqual(build_onboard_user_typed_data("0x" + rsa_public_key.hex(), address), from_bytes)
-        for refused in (rsa_public_key.hex(), "0x" + rsa_public_key.hex()[:-1], "0xzz", "an rsa key", None, 7):
+        not_hex = (rsa_public_key.hex(), "0x" + rsa_public_key.hex()[:-1], "0xzz", "an rsa key", "0X" + rsa_public_key.hex(), None, 7)
+        empty = (b"", bytearray(), "", "0x")
+        for refused in not_hex + empty:
             with self.assertRaises(ValueError):
                 build_onboard_user_typed_data(refused, address)
 

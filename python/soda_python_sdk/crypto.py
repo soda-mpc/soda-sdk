@@ -206,7 +206,8 @@ def _eip712_domain_types():
 
 
 def _require_chain_id(chain_id):
-    """Raise ValueError unless chain_id is an int that names a chain."""
+    """Raise ValueError unless chain_id is an int from 0 to MAX_CHAIN_ID. 0 names no chain: it is the value a
+    request that is bound to no chain, such as a user's onboarding, is signed with."""
     # Refused here rather than when the message is encoded, and a string is refused too, so the chain is
     # always given as a number. A bool is an int in Python, so it is named.
     if isinstance(chain_id, bool) or not isinstance(chain_id, int) or not 0 <= chain_id <= MAX_CHAIN_ID:
@@ -216,10 +217,14 @@ def _require_chain_id(chain_id):
 def _rsa_public_key_as_hex(rsa_public_key):
     """Return the RSA public key, given as bytes or as a 0x-prefixed hex string, as the hex string of an EIP-712 bytes."""
     if isinstance(rsa_public_key, (bytes, bytearray)):
+        if len(rsa_public_key) == 0:
+            raise ValueError("rsa_public_key must not be empty")
         return "0x" + bytes(rsa_public_key).hex()
     # Any other string would be hashed as its text and not as the key, so it is refused
     if isinstance(rsa_public_key, str) and rsa_public_key.startswith("0x"):
         hex_digits = rsa_public_key[2:]
+        if len(hex_digits) == 0:
+            raise ValueError("rsa_public_key must not be empty")
         if len(hex_digits) % 2 == 0 and all(digit in string.hexdigits for digit in hex_digits):
             return rsa_public_key
     got = "a string that is not 0x-prefixed hex" if isinstance(rsa_public_key, str) else type(rsa_public_key).__name__
