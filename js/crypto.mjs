@@ -257,6 +257,9 @@ export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = ONBOA
     if (chainId !== ONBOARD_USER_CHAIN_ID) {
         throw new Error(`chainId must be ${ONBOARD_USER_CHAIN_ID} for an onboard-user request, got ${chainId}`);
     }
+    if (ethers.dataLength(ethers.hexlify(rsaPublicKey)) === 0) {
+        throw new Error("rsaPublicKey must not be empty");
+    }
     return {
         types: {
             ...buildEIP712DomainTypes(),

@@ -256,6 +256,14 @@ describe('Crypto Tests', () => {
         }
     });
 
+    it('should refuse an empty RSA key in the onboard-user typed data', () => {
+        const address = Buffer.alloc(20, 0x44);
+        assert.doesNotThrow(() => buildOnboardUserTypedData(Buffer.alloc(48, 0x33), address));
+        for (const emptyKey of [Buffer.alloc(0), new Uint8Array(0), '0x']) {
+            assert.throws(() => buildOnboardUserTypedData(emptyKey, address), /rsaPublicKey must not be empty/);
+        }
+    });
+
     it('should sign and recover the EIP712 encrypt-to-user signature', async () => {
         const key = generateECDSAPrivateKey();
         const wallet = new ethers.Wallet(ethers.hexlify(key));
