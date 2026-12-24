@@ -8,8 +8,7 @@ import {
     prepareIT, prepareIT256, prepareMessage,
     signIT, verifySignatures,
     writeBigUInt256BE, extractSignatureComponents,
-    signEIP712, buildOnboardUserTypedData, buildOnboardContractTypedData, buildEncryptToUserTypedData,
-    buildEncryptToContractTypedData, buildTransientInsertPermissionTypedData,
+    signEIP712, buildOnboardUserTypedData, buildEncryptToUserTypedData, buildTransientInsertPermissionTypedData,
     buildBurnNoteTypedData, recoverAddressFromEIP712Signature,
     buildEncryptToUserResultTypedData, eip712SignedMessage
 } from './crypto.mjs';
@@ -21,8 +20,6 @@ import { BLOCK_SIZE, ADDRESS_SIZE, HEX_BASE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE }
 const VECTORS_PATH = new URL('../testVectors/signerCounting.json', import.meta.url);
 const GRANT_VECTOR_PATH = new URL('../testVectors/transientInsertGrant.json', import.meta.url);
 const RESULT_VECTOR_PATH = new URL('../testVectors/encryptToUserResult.json', import.meta.url);
-const ONBOARD_CONTRACT_VECTOR_PATH = new URL('../testVectors/onboardContract.json', import.meta.url);
-const ENCRYPT_TO_CONTRACT_VECTOR_PATH = new URL('../testVectors/encryptToContract.json', import.meta.url);
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import fs from 'fs';
@@ -232,76 +229,6 @@ describe('Crypto Tests', () => {
         );
     });
 
-    // The request of a contract's signer for the contract's key. The shared vector is the one the ts/ and
-    // python/ suites read, and bubble's user interactor and KMS tests are pinned to the same digest.
-    it('should build the onboard-contract request a signer signs', async () => {
-        const v = JSON.parse(fs.readFileSync(ONBOARD_CONTRACT_VECTOR_PATH, 'utf8'));
-        const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
-        const rsaPublicKey = fromHex(v.rsaPublicKey);
-        const address = fromHex(v.address);
-        const contractAddress = fromHex(v.contractAddress);
-        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
-        const expectedMessage = '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2);
-
-        const typedData = buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId);
-        assert.strictEqual(typedData.domain.chainId, v.chainId);
-        const message = eip712SignedMessage(typedData);
-        assert.strictEqual(message.toString('hex'), expectedMessage);
-        assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), v.digest.slice(2));
-
-        // The signer and the contract are not interchangeable
-        const swapped = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, contractAddress, address, v.chainId));
-        assert.notStrictEqual(swapped.toString('hex'), expectedMessage);
-
-        // The request is signed for one chain, and the chain must be given
-        const otherChain = eip712SignedMessage(buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, v.chainId + 1));
-        assert.notStrictEqual(otherChain.toString('hex'), expectedMessage);
-        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
-            assert.throws(() => buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, missing), /chainId must be/);
-        }
-
-        const key = generateECDSAPrivateKey();
-        const wallet = new ethers.Wallet(ethers.hexlify(key));
-        const signature = await signEIP712(typedData, key);
-        assert.strictEqual(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase(), wallet.address.toLowerCase());
-    });
-
-    // The request of a contract's signer for values encrypted to the contract's key. The shared vector is the one
-    // the ts/ and python/ suites read, and bubble's user interactor test is pinned to the same digest.
-    it('should build the encrypt-to-contract request a signer signs', async () => {
-        const v = JSON.parse(fs.readFileSync(ENCRYPT_TO_CONTRACT_VECTOR_PATH, 'utf8'));
-        const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
-        const handles = v.handles.map(fromHex);
-        const contractAddress = fromHex(v.contractAddress);
-        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
-        const expectedMessage = '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2);
-
-        const typedData = buildEncryptToContractTypedData(handles, contractAddress, v.chainId);
-        assert.strictEqual(typedData.domain.chainId, v.chainId);
-        const message = eip712SignedMessage(typedData);
-        assert.strictEqual(message.toString('hex'), expectedMessage);
-        assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), v.digest.slice(2));
-
-        // The request is not the signer's own encrypt-to-user request for the same handles on the same chain
-        const asUser = eip712SignedMessage(buildEncryptToUserTypedData(handles, contractAddress, v.chainId));
-        assert.notStrictEqual(asUser.toString('hex'), expectedMessage);
-
-        // The request is signed for one chain, and the chain must be given
-        const otherChain = eip712SignedMessage(buildEncryptToContractTypedData(handles, contractAddress, v.chainId + 1));
-        assert.notStrictEqual(otherChain.toString('hex'), expectedMessage);
-        for (const missing of [undefined, null, String(v.chainId), -1, Number.MAX_SAFE_INTEGER + 1]) {
-            assert.throws(() => buildEncryptToContractTypedData(handles, contractAddress, missing), /chainId must be/);
-        }
-
-        // A handle or a contract address of the wrong size is refused
-        assert.throws(() => buildEncryptToContractTypedData([handles[0].subarray(1)], contractAddress, v.chainId), /handles\[0\] must be/);
-        assert.throws(() => buildEncryptToContractTypedData(handles, contractAddress.subarray(1), v.chainId), /contractAddress must be/);
-
-        const key = generateECDSAPrivateKey();
-        const wallet = new ethers.Wallet(ethers.hexlify(key));
-        const signature = await signEIP712(typedData, key);
-        assert.strictEqual(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase(), wallet.address.toLowerCase());
-    });
 
     // The builders whose tests are not bound to a vector refuse the same chain ids as the others
     it('should refuse a chain id that names no chain in every typed-data builder', () => {
@@ -326,6 +253,14 @@ describe('Crypto Tests', () => {
         assert.strictEqual(buildOnboardUserTypedData(publicKey, address, 0).domain.chainId, 0);
         for (const badChainId of [chainId, null, '0', -1, 1.5, NaN, Number.MAX_SAFE_INTEGER + 1]) {
             assert.throws(() => buildOnboardUserTypedData(publicKey, address, badChainId), /chainId must be/, String(badChainId));
+        }
+    });
+
+    it('should refuse an empty RSA key in the onboard-user typed data', () => {
+        const address = Buffer.alloc(20, 0x44);
+        assert.doesNotThrow(() => buildOnboardUserTypedData(Buffer.alloc(48, 0x33), address));
+        for (const emptyKey of [Buffer.alloc(0), new Uint8Array(0), '0x']) {
+            assert.throws(() => buildOnboardUserTypedData(emptyKey, address), /rsaPublicKey must not be empty/);
         }
     });
 

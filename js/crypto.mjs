@@ -225,9 +225,10 @@ function buildEIP712Domain(chainId) {
     };
 }
 
-// Throws unless chainId is a number that names a chain. A missing chainId would not fail later: the domain is
-// hashed without the field, and the message would bind no chain. A string is refused too, so the chain is
-// always given as a number.
+// Throws unless chainId is a number that is a non-negative safe integer. 0 names no chain: it is the value a
+// request that is bound to no chain, such as a user's onboarding, is signed with. A missing chainId would not
+// fail later: the domain is hashed without the field, and the message would bind no chain. A string is refused
+// too, so the chain is always given as a number.
 function requireChainId(chainId) {
     if (typeof chainId !== "number" || !Number.isSafeInteger(chainId) || chainId < 0) {
         throw new Error(`chainId must be a number that is a non-negative safe integer, got ${String(chainId)} (${typeof chainId})`);
@@ -256,6 +257,9 @@ export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = ONBOA
     if (chainId !== ONBOARD_USER_CHAIN_ID) {
         throw new Error(`chainId must be ${ONBOARD_USER_CHAIN_ID} for an onboard-user request, got ${chainId}`);
     }
+    if (ethers.dataLength(ethers.hexlify(rsaPublicKey)) === 0) {
+        throw new Error("rsaPublicKey must not be empty");
+    }
     return {
         types: {
             ...buildEIP712DomainTypes(),
@@ -269,30 +273,6 @@ export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = ONBOA
         message: {
             rsaPublicKey: ethers.hexlify(rsaPublicKey),
             address: ethers.getAddress(ethers.hexlify(address)),
-        },
-    };
-}
-
-// For a signer of a contract asking for the contract's key: address is the signer who signs, contractAddress
-// the contract whose key is asked for. chainId is required, unlike in buildOnboardUserTypedData: it is the chain
-// whose ACL lists the contract's signers, and must be the chain id of the request this signature is sent with.
-export function buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, chainId) {
-    requireChainId(chainId);
-    return {
-        types: {
-            ...buildEIP712DomainTypes(),
-            OnboardContract: [
-                { name: "rsaPublicKey", type: "bytes" },
-                { name: "address", type: "address" },
-                { name: "contractAddress", type: "address" },
-            ],
-        },
-        primaryType: "OnboardContract",
-        domain: buildEIP712Domain(chainId),
-        message: {
-            rsaPublicKey: ethers.hexlify(rsaPublicKey),
-            address: ethers.getAddress(ethers.hexlify(address)),
-            contractAddress: ethers.getAddress(ethers.hexlify(contractAddress)),
         },
     };
 }
@@ -322,28 +302,6 @@ export function buildEncryptToUserTypedData(handles, owner, chainId) {
                 return hex;
             }),
             owner: ownerAddress,
-        },
-    };
-}
-
-// For a signer of a contract asking for values encrypted to the contract's key: contractAddress is the contract
-// the handles are permitted to. chainId is the chain whose ACL lists the contract's signers and the handles'
-// permits, and must be the chain id of the request this signature is sent with.
-export function buildEncryptToContractTypedData(handles, contractAddress, chainId) {
-    requireChainId(chainId);
-    return {
-        types: {
-            ...buildEIP712DomainTypes(),
-            EncryptToContract: [
-                { name: "handles", type: "bytes32[]" },
-                { name: "contractAddress", type: "address" },
-            ],
-        },
-        primaryType: "EncryptToContract",
-        domain: buildEIP712Domain(chainId),
-        message: {
-            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
-            contractAddress: ethers.getAddress(hexOfSize(contractAddress, ADDRESS_SIZE, "contractAddress")),
         },
     };
 }

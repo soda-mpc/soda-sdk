@@ -72,15 +72,6 @@ The SDK support provide the following functionalities:
 
 * EIP-712 typed data (`sign_eip712` / `recover_address_from_eip712_signature` with a builder):
     * Onboard user and encrypt-to-user requests, verified off-chain by bubble
-    * Onboard contract request (`build_onboard_contract_typed_data(rsa_public_key, address, contract_address, chain_id)`)
-
-        A signer of a contract signs this to ask for the contract's key. `chain_id` is the chain whose ACL lists the
-        contract's signers, and must be the chain_id of the request the signature is sent with.
-    * Encrypt-to-contract request (`build_encrypt_to_contract_typed_data(handles, contract_address, chain_id)`)
-
-        A signer of a contract signs this to read values encrypted to the contract's key. `chain_id` is the chain
-        whose ACL lists the contract's signers and the handles' permits, and must be the chain_id of the request
-        the signature is sent with.
     * Encrypt-to-user result (`build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id)`)
 
         The evaluators sign the reply to an encrypt-to-user request as this typed data. To check a reply, build it from
