@@ -590,12 +590,18 @@ export function prepareMessage(plaintext, signerAddress, aesKey, contractAddress
 }
 
 function writeBigUInt128BE(buffer, value, offset = 0) {
+    if (typeof value !== "bigint" || value < BigInt(0) || value.toString(2).length > MAX_PLAINTEXT_BIT_SIZE/2) {
+        throw new RangeError("Plaintext must be an unsigned integer of 128 bits or smaller.");
+    }
     const hexString = value.toString(HEX_BASE).padStart(CT_SIZE, '0');
     const bytes = Buffer.from(hexString, 'hex');
     bytes.copy(buffer, offset);
 }
 
 export function writeBigUInt256BE(buffer, value, offset = 0) {
+    if (typeof value !== "bigint" || value < BigInt(0) || value.toString(2).length > MAX_PLAINTEXT_BIT_SIZE) {
+        throw new RangeError("Plaintext must be an unsigned integer of 256 bits or smaller.");
+    }
     const hexString = value.toString(HEX_BASE).padStart(CT_SIZE*2, '0');
     const bytes = Buffer.from(hexString, 'hex');
     if (buffer.length > bytes.length) {
@@ -608,6 +614,9 @@ export function prepareIT(plaintext, userAesKey, userAddress) {
 
     // Convert the plaintext to bytes
     const plaintextBigInt = BigInt(plaintext);
+    if (plaintextBigInt < BigInt(0)) {
+        throw new RangeError("Plaintext must be a non-negative integer.");
+    }
     const bitSize = plaintextBigInt.toString(2).length;
     if (bitSize > MAX_PLAINTEXT_BIT_SIZE/2) {
         throw new RangeError("Plaintext size must be 128 bits or smaller. To prepare a 256 bit plaintext, use prepareIT256 instead.");
@@ -629,6 +638,9 @@ export function prepareIT256(plaintext, userAesKey, userAddress) {
 
     // Convert the plaintext to bytes
     const plaintextBigInt = BigInt(plaintext);
+    if (plaintextBigInt < BigInt(0)) {
+        throw new RangeError("Plaintext must be a non-negative integer.");
+    }
     const bitSize = plaintextBigInt.toString(2).length;
     if (bitSize > MAX_PLAINTEXT_BIT_SIZE) {
         throw new RangeError("Plaintext size must be 256 bits or smaller.");
