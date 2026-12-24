@@ -273,30 +273,6 @@ export function buildOnboardUserTypedData(rsaPublicKey, address, chainId = ONBOA
     };
 }
 
-// For a signer of a contract asking for the contract's key: address is the signer who signs, contractAddress
-// the contract whose key is asked for. chainId is required, unlike in buildOnboardUserTypedData: it is the chain
-// whose ACL lists the contract's signers, and must be the chain id of the request this signature is sent with.
-export function buildOnboardContractTypedData(rsaPublicKey, address, contractAddress, chainId) {
-    requireChainId(chainId);
-    return {
-        types: {
-            ...buildEIP712DomainTypes(),
-            OnboardContract: [
-                { name: "rsaPublicKey", type: "bytes" },
-                { name: "address", type: "address" },
-                { name: "contractAddress", type: "address" },
-            ],
-        },
-        primaryType: "OnboardContract",
-        domain: buildEIP712Domain(chainId),
-        message: {
-            rsaPublicKey: ethers.hexlify(rsaPublicKey),
-            address: ethers.getAddress(ethers.hexlify(address)),
-            contractAddress: ethers.getAddress(ethers.hexlify(contractAddress)),
-        },
-    };
-}
-
 export function buildEncryptToUserTypedData(handles, owner, chainId) {
     requireChainId(chainId);
     const ownerAddress = owner && owner.length > 0
@@ -322,28 +298,6 @@ export function buildEncryptToUserTypedData(handles, owner, chainId) {
                 return hex;
             }),
             owner: ownerAddress,
-        },
-    };
-}
-
-// For a signer of a contract asking for values encrypted to the contract's key: contractAddress is the contract
-// the handles are permitted to. chainId is the chain whose ACL lists the contract's signers and the handles'
-// permits, and must be the chain id of the request this signature is sent with.
-export function buildEncryptToContractTypedData(handles, contractAddress, chainId) {
-    requireChainId(chainId);
-    return {
-        types: {
-            ...buildEIP712DomainTypes(),
-            EncryptToContract: [
-                { name: "handles", type: "bytes32[]" },
-                { name: "contractAddress", type: "address" },
-            ],
-        },
-        primaryType: "EncryptToContract",
-        domain: buildEIP712Domain(chainId),
-        message: {
-            handles: handles.map((handle, i) => hexOfSize(handle, BYTES32_SIZE, `handles[${i}]`)),
-            contractAddress: ethers.getAddress(hexOfSize(contractAddress, ADDRESS_SIZE, "contractAddress")),
         },
     };
 }
