@@ -98,6 +98,26 @@ The SDK support provide the following functionalities:
         ciphertexts for one transaction, typically a relayed call paid by a facilitator. The contract consumes it with
         `GCACL.transientInsertPermission(user, nonce, signature)`. `nonce` is `GCACL.transientInsertNonce(user)` (checked
         against storage on-chain, so a signature is valid once) and `verifyingContract` is the GCACL proxy address on `chainId`.
+    * Validate-ciphertext request (`buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app, chainId)`)
+
+        A user signs this to have a ciphertext validated off-chain, in place of the chain's `validateCiphertext`.
+        `signer` is the user whose key encrypted the value, `account` is the address that will call the app with the
+        handle, and `app` is the contract that will use it. For a plain wallet `account` is the signer. `bitSize` is
+        the bit size of the value: 1 for a bool, or 8, 16, 32, 64, 128 or 256.
+
+        `ciphertext` is bytes, not the integer `prepareIT` returns: write `ctInt` as exactly 32 big-endian bytes,
+        keeping leading zeros, for example `Buffer.from(ctInt.toString(16).padStart(64, '0'), 'hex')`. For a 256-bit
+        value, write the high and the low integers of `prepareIT256` the same way and join them, high half first.
+        The `userAddress` argument of `prepareIT` is not used for this request. For a value of up to 128 bits, the
+        same 32 bytes are the `ciphertext` and the `r` that `encrypt` returns, joined in that order.
+    * Burn-note request (`buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token, user, chainId)`)
+
+        A user signs this to have a note burned off-chain. `xCiphertext` is the note's x encrypted to the user and
+        `qCiphertext` its quantity encrypted to the user, `y` is the note's y as a bigint (a uint128), `token` is the
+        token the note belongs to and `user` is the user who signs.
+
+        The ciphertexts are bytes, converted as for a validate-ciphertext request: `xCiphertext` is the 32 bytes of
+        the `prepareIT` integer, and `qCiphertext` the 64 bytes of the two `prepareIT256` integers, high half first.
 
 ## Installation
 

@@ -6,7 +6,7 @@ import os
 import copy
 from Crypto.PublicKey import ECC
 from Crypto.Random import get_random_bytes
-from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
+from crypto import encrypt, decrypt, load_aes_key, write_aes_key, generate_aes_key, signIT, generate_rsa_keypair, encrypt_rsa, decrypt_rsa, get_func_sig, prepare_IT, generate_ECDSA_private_key, prepare_IT_256, verify_signatures, sign_eip712, build_onboard_user_typed_data, build_encrypt_to_user_typed_data, build_transient_insert_permission_typed_data, build_burn_note_typed_data, build_validate_ciphertext_typed_data, MAX_PLAINTEXT_BIT_SIZE, recover_address_from_eip712_signature, build_encrypt_to_user_result_typed_data, eip712_signed_message
 from crypto import BLOCK_SIZE, ADDRESS_SIZE, BYTES32_SIZE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE, MAX_CHAIN_ID, keccak256
 from eth_keys import keys
 from eth_utils import keccak
@@ -245,6 +245,7 @@ class TestMpcHelper(unittest.TestCase):
             "encrypt to user": lambda chain: build_encrypt_to_user_typed_data([word], None, chain),
             "transient insert": lambda chain: build_transient_insert_permission_typed_data(0, address, address, chain, address),
             "burn note": lambda chain: build_burn_note_typed_data(word, word * 2, 0, address, address, chain),
+            "validate ciphertext": lambda chain: build_validate_ciphertext_typed_data(word, 1, address, address, address, chain),
         }
         for name, build in builders.items():
             self.assertEqual(build(chain_id)["domain"]["chainId"], chain_id)
@@ -290,8 +291,8 @@ class TestMpcHelper(unittest.TestCase):
     def test_encrypt_to_user_result_typed_data(self):
         """The evaluators' signature over an encrypt-to-user reply.
 
-        The shared vector is the one the js/ and ts/ suites read, and bubble's engine and sequencer tests are
-        pinned to: two handles, a user, a ciphertext of each width. All of them must produce the same digest.
+        The shared vector is the one the js/ and ts/ suites read: two handles, a user, a ciphertext of each
+        width. All of them must produce the same digest.
         """
         vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "encryptToUserResult.json")
         with open(vector_path) as f:
@@ -461,8 +462,7 @@ class TestMpcHelper(unittest.TestCase):
         tampered_y["message"]["y"] = y + 1
         self.assertNotEqual(recover_address_from_eip712_signature(tampered_y, signature), account.address)
 
-        # The same inputs hash the same in every SDK and in bubble: this digest is pinned in the JS and TS
-        # tests and in bubble's Go tests.
+        # The same inputs hash the same in every SDK: this digest is pinned in the JS and TS tests too.
         signable = encode_typed_data(full_message=build_burn_note_typed_data(
             x_ciphertext, q_ciphertext, y, token, "0x" + "66" * ADDRESS_SIZE, 421614))
         digest = keccak256(b"\x19" + signable.version + signable.header + signable.body)
@@ -481,6 +481,87 @@ class TestMpcHelper(unittest.TestCase):
             build_burn_note_typed_data(x_ciphertext, q_ciphertext, 1.0, token, account.address, 421614)
         with self.assertRaises(ValueError):  # the token is not an address
             build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token[:-1], account.address, 421614)
+
+    def test_recover_address_from_eip712_signature_validate_ciphertext(self):
+        key = generate_ECDSA_private_key()
+        signer = Account.from_key(key).address
+        ciphertext = bytes([0x11]) * CT_SIZE
+        bit_size = 64
+        account = "0x" + "22" * ADDRESS_SIZE
+        app = "0x" + "66" * ADDRESS_SIZE
+
+        typed_data = build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app, 421614)
+        signature = sign_eip712(typed_data, key)
+        self.assertEqual(recover_address_from_eip712_signature(typed_data, signature), signer)
+
+        # Tampering any signed field must change the recovered address.
+        tampered_values = {
+            "ciphertext": "0x" + "12" * CT_SIZE,
+            "bitSize": 32,
+            "signer": account,
+            "account": app,
+            "app": account,
+        }
+        for field, value in tampered_values.items():
+            with self.subTest(tampered=field):
+                tampered = copy.deepcopy(typed_data)
+                tampered["message"][field] = value
+                self.assertNotEqual(recover_address_from_eip712_signature(tampered, signature), signer)
+
+        # The shared vectors are the ones the js/ and ts/ suites read. All of them must produce the same digests,
+        # for a ciphertext of one block and for the two blocks of a 256-bit value.
+        vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "validateCiphertext.json")
+        with open(vector_path) as f:
+            v = json.load(f)
+
+        def from_hex(value):
+            return bytes.fromhex(value[2:])
+
+        for case in v["cases"]:
+            with self.subTest(bit_size=case["bitSize"]):
+                message = eip712_signed_message(build_validate_ciphertext_typed_data(
+                    from_hex(case["ciphertext"]), case["bitSize"], v["signer"], v["account"], v["app"], v["chainId"]))
+                # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+                self.assertEqual(message, b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(case["structHash"]))
+                self.assertEqual(keccak(message), from_hex(case["digest"]))
+
+        # A 128-bit value, the largest below 256 bits, takes one block and not two
+        build_validate_ciphertext_typed_data(ciphertext, 128, signer, account, app, 421614)
+        with self.assertRaises(ValueError):
+            build_validate_ciphertext_typed_data(ciphertext * 2, 128, signer, account, app, 421614)
+
+        # Sizes and types are checked
+        with self.assertRaises(ValueError):  # the ciphertext is not 32 bytes
+            build_validate_ciphertext_typed_data(ciphertext[:-1], bit_size, signer, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "ciphertext must be bytes"):  # a string of 32 characters
+            build_validate_ciphertext_typed_data("1" * 32, bit_size, signer, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "ciphertext must be bytes"):  # a hex string
+            build_validate_ciphertext_typed_data("0x" + ciphertext.hex(), bit_size, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # two blocks for a value that is not 256 bits
+            build_validate_ciphertext_typed_data(ciphertext * 2, bit_size, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # one block for a 256-bit value
+            build_validate_ciphertext_typed_data(ciphertext, MAX_PLAINTEXT_BIT_SIZE, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # no value has this bit size
+            build_validate_ciphertext_typed_data(ciphertext, 7, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # the bit size is above the largest
+            build_validate_ciphertext_typed_data(ciphertext, MAX_PLAINTEXT_BIT_SIZE + 1, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # the bit size is True, which equals 1 in Python
+            build_validate_ciphertext_typed_data(ciphertext, True, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # the bit size is a float
+            build_validate_ciphertext_typed_data(ciphertext, 64.0, signer, account, app, 421614)
+        with self.assertRaises(ValueError):  # the app is not an address
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app[:-1], 421614)
+
+        # A request with no chain, or with a zero address, is one bubble refuses
+        with self.assertRaisesRegex(ValueError, "chain_id must be"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app, 0)
+        zero_address = "0x" + "00" * 20
+        with self.assertRaisesRegex(ValueError, "signer must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, zero_address, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "account must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, zero_address, app, 421614)
+        with self.assertRaisesRegex(ValueError, "app must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, zero_address, 421614)
 
     def test_fixedMSG_Signature(self):
         # Arrange

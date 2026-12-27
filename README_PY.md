@@ -85,6 +85,26 @@ The SDK support provide the following functionalities:
         user's ciphertexts for one transaction, typically a relayed call paid by a facilitator. The contract consumes it
         with `GCACL.transientInsertPermission(user, nonce, signature)`. `nonce` is `GCACL.transientInsertNonce(user)` (checked
         against storage on-chain, so a signature is valid once) and `verifying_contract` is the GCACL proxy address on `chain_id`.
+    * Validate-ciphertext request (`build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app, chain_id)`)
+
+        A user signs this to have a ciphertext validated off-chain, in place of the chain's `validateCiphertext`.
+        `signer` is the user whose key encrypted the value, `account` is the address that will call the app with the
+        handle, and `app` is the contract that will use it. For a plain wallet `account` is the signer. `bit_size` is
+        the bit size of the value: 1 for a bool, or 8, 16, 32, 64, 128 or 256.
+
+        `ciphertext` is bytes, not the integer `prepare_IT` returns: write it as exactly 32 big-endian bytes, keeping
+        leading zeros, with `ct_int.to_bytes(32, "big")`. For a 256-bit value, write the high and the low integers of
+        `prepare_IT_256` the same way and join them, high half first. The `sender` argument of `prepare_IT` is not
+        used for this request. For a value of up to 128 bits, the same 32 bytes are the `ciphertext` and the `r` that
+        `encrypt` returns, joined in that order.
+    * Burn-note request (`build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain_id)`)
+
+        A user signs this to have a note burned off-chain. `x_ciphertext` is the note's x encrypted to the user and
+        `q_ciphertext` its quantity encrypted to the user, `y` is the note's y as an int (a uint128), `token` is the
+        token the note belongs to and `user` is the user who signs.
+
+        The ciphertexts are bytes, converted as for a validate-ciphertext request: `x_ciphertext` is the 32 bytes of
+        the `prepare_IT` integer, and `q_ciphertext` the 64 bytes of the two `prepare_IT_256` integers, high half first.
 
 
 ### Prerequisites

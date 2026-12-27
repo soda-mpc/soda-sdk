@@ -28,6 +28,7 @@ MAX_CHAIN_ID = 2 ** 53 - 1
 # The chain id of an onboard-user request, which names no chain
 ONBOARD_USER_CHAIN_ID = 0
 BYTES32_SIZE = 32  # size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
+VALUE_BIT_SIZES = (1, 8, 16, 32, 64, 128, 256)  # the bit sizes an encrypted value can have; 1 is a bool
 EIP712_DOMAIN_NAME = "SodaLabs MPC"
 EIP712_DOMAIN_VERSION = "1"
 
@@ -214,6 +215,14 @@ def _require_chain_id(chain_id):
         raise ValueError(f"chain_id must be an int from 0 to {MAX_CHAIN_ID}")
 
 
+def _non_zero_address(value, name):
+    """Return the checksummed form of an address. Raise ValueError for the zero address."""
+    address = Web3.to_checksum_address(value)
+    if int(address, 16) == 0:
+        raise ValueError(f"{name} must not be the zero address")
+    return address
+
+
 def _rsa_public_key_as_hex(rsa_public_key):
     """Return the RSA public key, given as bytes or as a 0x-prefixed hex string, as the hex string of an EIP-712 bytes."""
     if isinstance(rsa_public_key, (bytes, bytearray)):
@@ -318,9 +327,7 @@ def build_encrypt_to_user_result_typed_data(handles, user, ciphertexts, chain_id
     per handle and in the same order, each 32 bytes for a value of up to 128 bits or 64 bytes for a wider one.
     The handles, the user and the ciphertexts are given as `bytes`.
 
-    Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
-    BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
-    EIP712::encryptToUserResultStructHash in the engine.
+    Signing the reply as typed data binds the ciphertexts to the user and the chain.
 
     To check the evaluators' signatures, pass eip712_signed_message of this typed data to verify_signatures.
     """
@@ -413,8 +420,7 @@ def build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain
 
     It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
     the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
-    The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
-    match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+    The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards.
 
     x_ciphertext is the note's x encrypted to the user (32 bytes), q_ciphertext its quantity encrypted to the
     user (64 bytes), y the note's y as an int (a uint128), token and user addresses. The key is not part of
@@ -447,6 +453,57 @@ def build_burn_note_typed_data(x_ciphertext, q_ciphertext, y, token, user, chain
             "y": y,
             "token": Web3.to_checksum_address(token),
             "user": Web3.to_checksum_address(user),
+        },
+    }
+
+
+def build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app, chain_id):
+    """Build EIP-712 typed data for a validate-ciphertext request: a signer asking bubble to validate a
+    ciphertext off-chain, in place of the chain's ValidateCiphertext.
+
+    It is bubble's own request domain, like the burn-note builder, not the verifier's: the signature
+    authorizes bubble to decrypt the ciphertext with the signer's key and to create a handle of its value for
+    `account` to use in `app`. The evaluators' InputVerification signature, under the verifier's domain, is
+    what the chain checks afterwards.
+
+    ciphertext is the value encrypted to the signer (32 bytes; 64 for a 256-bit value: high half, then low
+    half), bit_size the bit size of the value as an int (1 for a bool, or 8, 16, 32, 64, 128 or 256), signer
+    the user who signs, account the address that will call the app with the handle, and app the contract that
+    will use it.
+
+    bubble refuses a request with no chain, or with a signer, account or app that is the zero address, so the
+    builder refuses them too.
+    """
+    _require_chain_id(chain_id)
+    if chain_id == 0:
+        raise ValueError("chain_id must be the chain of the app for a validate-ciphertext request, got 0")
+    if not isinstance(bit_size, int) or isinstance(bit_size, bool) or bit_size not in VALUE_BIT_SIZES:
+        raise ValueError(f"bit_size must be an int, one of {VALUE_BIT_SIZES}")
+    if not isinstance(ciphertext, (bytes, bytearray)):
+        raise ValueError(f"ciphertext must be bytes or bytearray, got {type(ciphertext).__name__}")
+    ciphertext_size = 2 * CT_SIZE if bit_size == MAX_PLAINTEXT_BIT_SIZE else CT_SIZE
+    if len(ciphertext) != ciphertext_size:
+        raise ValueError(f"ciphertext must be exactly {ciphertext_size} bytes for a {bit_size}-bit value, got {len(ciphertext)}")
+
+    return {
+        "types": {
+            **_eip712_domain_types(),
+            "ValidateCiphertext": [
+                {"name": "ciphertext", "type": "bytes"},
+                {"name": "bitSize", "type": "uint16"},
+                {"name": "signer", "type": "address"},
+                {"name": "account", "type": "address"},
+                {"name": "app", "type": "address"},
+            ],
+        },
+        "primaryType": "ValidateCiphertext",
+        "domain": _eip712_domain(chain_id),
+        "message": {
+            "ciphertext": "0x" + bytes(ciphertext).hex(),
+            "bitSize": bit_size,
+            "signer": _non_zero_address(signer, "signer"),
+            "account": _non_zero_address(account, "account"),
+            "app": _non_zero_address(app, "app"),
         },
     }
 
@@ -546,7 +603,7 @@ def verify_signatures(message, signatures, signers, N=1, T=1):
     different evaluators' operators plus one Soda signature is six valid signatures and not one evaluator
     that attested the result in full, so a signature count would accept a result no evaluator stands behind.
 
-    It mirrors _verifySignaturesDigest in GCVerifier.sol, the normative statement of the rule.
+    It mirrors the signature check of the verifier contract, the normative statement of the rule.
     Where the two differ the contract is right: a result the chain accepts and this rejects, or the reverse,
     is a bug here.
 

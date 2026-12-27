@@ -16,6 +16,7 @@ export const MAX_PLAINTEXT_BIT_SIZE = 256;
 export const SIGNATURE_SIZE = 65; // r (32 bytes) + s (32 bytes) + v (1 byte)
 export const EC_PUBLIC_KEY_SIZE = 65; // Uncompressed public key (0x04 + X + Y)
 export const BYTES32_SIZE = 32; // size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
+const VALUE_BIT_SIZES = Object.freeze([1, 8, 16, 32, 64, 128, 256]); // the bit sizes an encrypted value can have; 1 is a bool
 export const EIP712_DOMAIN_NAME = "SodaLabs MPC";
 export const EIP712_DOMAIN_VERSION = "1";
 export const ONBOARD_USER_CHAIN_ID = 0; // the chain id of an onboard-user request, which names no chain
@@ -316,9 +317,7 @@ export function buildEncryptToUserTypedData(handles, owner, chainId) {
  * the same order, each 32 bytes for a value of up to 128 bits or 64 bytes for a wider one. The handles, the user
  * and the ciphertexts are given as `Buffer`s.
  *
- * Signing the reply as typed data binds the ciphertexts to the user and the chain. Must match
- * BuildEncryptToUserResultTypedData in bubble's core/services/internals/eip712.go and
- * EIP712::encryptToUserResultStructHash in the engine.
+ * Signing the reply as typed data binds the ciphertexts to the user and the chain.
  *
  * To check the evaluators' signatures, pass eip712SignedMessage of this typed data to verifySignatures.
  */
@@ -427,12 +426,20 @@ function hexOfSize(value, size, name) {
     return hex;
 }
 
+// Returns the checksummed form of an address, and refuses the zero address.
+function nonZeroAddress(value, name) {
+    const address = ethers.getAddress(ethers.hexlify(value));
+    if (address === ethers.ZeroAddress) {
+        throw new Error(`${name} must not be the zero address`);
+    }
+    return address;
+}
+
 // Builds EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
 //
 // It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
 // the signature authorizes bubble to run the burn for `user`, and it is what binds `user` to the request.
-// The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards. Must
-// match BuildBurnNoteTypedData in bubble's core/services/internals/eip712.go.
+// The evaluators' NoteBurn signature, under the verifier's domain, is what the chain checks afterwards.
 //
 // xCiphertext is the note's x encrypted to the user (32 bytes), qCiphertext its quantity encrypted to the
 // user (64 bytes), y the note's y (a uint128, as a bigint), token and user addresses (20 bytes each). The
@@ -465,6 +472,53 @@ export function buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token, user,
             y,
             token: ethers.getAddress(ethers.hexlify(token)),
             user: ethers.getAddress(ethers.hexlify(user)),
+        },
+    };
+}
+
+// Builds EIP-712 typed data for a validate-ciphertext request: a signer asking bubble to validate a
+// ciphertext off-chain, in place of the chain's ValidateCiphertext.
+//
+// It is bubble's own request domain, like the burn-note builder, not the verifier's: the signature
+// authorizes bubble to decrypt the ciphertext with the signer's key and to create a handle of its value for
+// `account` to use in `app`. The evaluators' InputVerification signature, under the verifier's domain, is
+// what the chain checks afterwards.
+//
+// ciphertext is the value encrypted to the signer (32 bytes; 64 for a 256-bit value: high half, then low
+// half), bitSize the bit size of the value as a number (1 for a bool, or 8, 16, 32, 64, 128 or 256), signer
+// the user who signs, account the address that will call the app with the handle, and app the contract that
+// will use it (20 bytes each).
+// bubble refuses a request with no chain, or with a signer, account or app that is the zero address, so the
+// builder refuses them too.
+export function buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app, chainId) {
+    requireChainId(chainId);
+    if (chainId === 0) {
+        throw new Error("chainId must be the chain of the app for a validate-ciphertext request, got 0");
+    }
+    if (!VALUE_BIT_SIZES.includes(bitSize)) {
+        throw new Error(`bitSize must be a number, one of ${VALUE_BIT_SIZES.join(", ")}`);
+    }
+    const ciphertextHex = hexOfSize(ciphertext, bitSize === MAX_PLAINTEXT_BIT_SIZE ? 2 * CT_SIZE : CT_SIZE, "ciphertext");
+
+    return {
+        types: {
+            ...buildEIP712DomainTypes(),
+            ValidateCiphertext: [
+                { name: "ciphertext", type: "bytes" },
+                { name: "bitSize", type: "uint16" },
+                { name: "signer", type: "address" },
+                { name: "account", type: "address" },
+                { name: "app", type: "address" },
+            ],
+        },
+        primaryType: "ValidateCiphertext",
+        domain: buildEIP712Domain(chainId),
+        message: {
+            ciphertext: ciphertextHex,
+            bitSize,
+            signer: nonZeroAddress(signer, "signer"),
+            account: nonZeroAddress(account, "account"),
+            app: nonZeroAddress(app, "app"),
         },
     };
 }
@@ -650,7 +704,7 @@ export function prepareIT256(plaintext, userAesKey, userAddress) {
  * different evaluators' operators plus one Soda signature is six valid signatures and not one evaluator
  * that attested the result in full, so a signature count would accept a result no evaluator stands behind.
  *
- * It mirrors `_verifySignaturesDigest` in GCVerifier.sol, the normative statement of the rule.
+ * It mirrors the signature check of the verifier contract, the normative statement of the rule.
  * Where the two differ the contract is right: a result the chain accepts and this rejects, or the reverse,
  * is a bug here.
  *
