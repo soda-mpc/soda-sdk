@@ -5,7 +5,7 @@
     "",
     "The builder exists three times, in three languages, and must match the typed data bubble's evaluators sign",
     "over an encrypt-to-user reply. This fixture pins the digest every builder must reach, and the two",
-    "intermediate hashes say which half diverged. bubble's engine and sequencer tests pin the same vector.",
+    "intermediate hashes say which half diverged.",
     "",
     "Two handles, a user, and one ciphertext of each width: 32 bytes for a value of up to 128 bits, 64 bytes for",
     "a wider one. The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId).",

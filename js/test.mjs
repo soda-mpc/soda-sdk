@@ -9,7 +9,7 @@ import {
     signIT, verifySignatures,
     writeBigUInt256BE, extractSignatureComponents,
     signEIP712, buildOnboardUserTypedData, buildEncryptToUserTypedData, buildTransientInsertPermissionTypedData,
-    buildBurnNoteTypedData, recoverAddressFromEIP712Signature,
+    buildBurnNoteTypedData, buildValidateCiphertextTypedData, MAX_PLAINTEXT_BIT_SIZE, recoverAddressFromEIP712Signature,
     buildEncryptToUserResultTypedData, eip712SignedMessage
 } from './crypto.mjs';
 
@@ -20,6 +20,7 @@ import { BLOCK_SIZE, ADDRESS_SIZE, HEX_BASE, CT_SIZE, KEY_SIZE, SIGNATURE_SIZE }
 const VECTORS_PATH = new URL('../testVectors/signerCounting.json', import.meta.url);
 const GRANT_VECTOR_PATH = new URL('../testVectors/transientInsertGrant.json', import.meta.url);
 const RESULT_VECTOR_PATH = new URL('../testVectors/encryptToUserResult.json', import.meta.url);
+const VALIDATE_CIPHERTEXT_VECTOR_PATH = new URL('../testVectors/validateCiphertext.json', import.meta.url);
 // secp256k1 recovery ids are 0/1 on the wire and 27/28 in ecsign's return.
 const V_OFFSET = 27;
 import fs from 'fs';
@@ -240,6 +241,7 @@ describe('Crypto Tests', () => {
             'encrypt to user': (chain) => buildEncryptToUserTypedData([word], null, chain),
             'transient insert': (chain) => buildTransientInsertPermissionTypedData(0n, address, address, chain, address),
             'burn note': (chain) => buildBurnNoteTypedData(word, Buffer.alloc(64, 0x12), 0n, address, address, chain),
+            'validate ciphertext': (chain) => buildValidateCiphertextTypedData(word, 1, address, address, address, chain),
         };
         for (const [name, build] of Object.entries(builders)) {
             assert.strictEqual(build(chainId).domain.chainId, chainId, name);
@@ -292,8 +294,7 @@ describe('Crypto Tests', () => {
     });
 
     // The evaluators' signature over an encrypt-to-user reply. The shared vector is the one the ts/ and python/
-    // suites read, and bubble's engine and sequencer tests are pinned to: two handles, a user, a ciphertext of
-    // each width. All of them must produce the same digest.
+    // suites read: two handles, a user, a ciphertext of each width. All of them must produce the same digest.
     it('should build the encrypt-to-user result the evaluators sign', () => {
         const v = JSON.parse(fs.readFileSync(RESULT_VECTOR_PATH, 'utf8'));
         const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
@@ -458,8 +459,7 @@ describe('Crypto Tests', () => {
             wallet.address.toLowerCase(),
         );
 
-        // The same inputs hash the same in every SDK and in bubble: this digest is pinned in the Python and
-        // TS tests and in bubble's Go tests.
+        // The same inputs hash the same in every SDK: this digest is pinned in the Python and TS tests too.
         const fixed = buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token, Buffer.alloc(20, 0x66), 421614);
         const digest = ethers.TypedDataEncoder.hash(fixed.domain, { BurnNote: fixed.types.BurnNote }, fixed.message);
         assert.strictEqual(digest, '0x3c77efbef2bf64c81279588f141b16f76e6bb2bf3814617b80231d6edcde9f29');
@@ -477,6 +477,67 @@ describe('Crypto Tests', () => {
         assert.throws(() => buildBurnNoteTypedData(xCiphertext, qCiphertext, 1, token, user, 421614));
         // the token is not 20 bytes
         assert.throws(() => buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token.subarray(1), user, 421614));
+    });
+
+    it('should sign and recover the EIP712 validate-ciphertext signature', async () => {
+        const key = generateECDSAPrivateKey();
+        const wallet = new ethers.Wallet(ethers.hexlify(key));
+        const signer = Buffer.from(wallet.address.slice(2), 'hex');
+        const ciphertext = Buffer.alloc(CT_SIZE, 0x11);
+        const bitSize = 64;
+        const account = Buffer.alloc(ADDRESS_SIZE, 0x22);
+        const app = Buffer.alloc(ADDRESS_SIZE, 0x66);
+
+        const typedData = buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app, 421614);
+        const signature = await signEIP712(typedData, key);
+        assert.strictEqual(recoverAddressFromEIP712Signature(typedData, signature).toLowerCase(), wallet.address.toLowerCase());
+
+        // Tampering any signed field must change the recovered address.
+        const tamperedValues = {
+            ciphertext: ethers.hexlify(Buffer.alloc(CT_SIZE, 0x12)),
+            bitSize: 32,
+            signer: typedData.message.account,
+            account: typedData.message.app,
+            app: typedData.message.account,
+        };
+        for (const [field, value] of Object.entries(tamperedValues)) {
+            const tampered = structuredClone(typedData);
+            tampered.message[field] = value;
+            assert.notStrictEqual(
+                recoverAddressFromEIP712Signature(tampered, signature).toLowerCase(),
+                wallet.address.toLowerCase(),
+                `tampered ${field}`,
+            );
+        }
+
+        // The shared vector is the one the ts/ and python/ suites read. All of them must produce the same digest.
+        const v = JSON.parse(fs.readFileSync(VALIDATE_CIPHERTEXT_VECTOR_PATH, 'utf8'));
+        const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
+        const message = eip712SignedMessage(buildValidateCiphertextTypedData(
+            fromHex(v.ciphertext), v.bitSize, fromHex(v.signer), fromHex(v.account), fromHex(v.app), v.chainId));
+        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
+        assert.strictEqual(message.toString('hex'), '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2));
+        assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), v.digest.slice(2));
+
+        // A 256-bit value takes a ciphertext of two blocks
+        const twoBlocks = Buffer.alloc(2 * CT_SIZE, 0x11);
+        buildValidateCiphertextTypedData(twoBlocks, MAX_PLAINTEXT_BIT_SIZE, signer, account, app, 421614);
+
+        // Sizes and types are checked
+        // the ciphertext is not 32 bytes
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext.subarray(1), bitSize, signer, account, app, 421614));
+        // two blocks for a value that is not 256 bits
+        assert.throws(() => buildValidateCiphertextTypedData(twoBlocks, bitSize, signer, account, app, 421614));
+        // one block for a 256-bit value
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, MAX_PLAINTEXT_BIT_SIZE, signer, account, app, 421614));
+        // no value has this bit size
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, 7, signer, account, app, 421614));
+        // the bit size is above the largest
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, MAX_PLAINTEXT_BIT_SIZE + 1, signer, account, app, 421614));
+        // the bit size is a string
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, '64', signer, account, app, 421614));
+        // the app is not 20 bytes
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app.subarray(1), 421614));
     });
 
     // Test case for verify signature

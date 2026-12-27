@@ -12,6 +12,7 @@ export {
     buildEncryptToUserResultTypedData,
     buildTransientInsertPermissionTypedData,
     buildBurnNoteTypedData,
+    buildValidateCiphertextTypedData,
     recoverAddressFromEIP712Signature,
     eip712SignedMessage,
     prepareMessage,

@@ -1,0 +1,24 @@
+{
+  "_comment": [
+    "Shared vector for the validate-ciphertext request EIP-712 digest, read by all three suites: js/test.mjs,",
+    "ts/crypto.test.ts and python/soda_python_sdk/test.py.",
+    "",
+    "The builder exists three times, in three languages, and must build the typed data a signer signs to have a",
+    "ciphertext validated off-chain. This fixture pins the digest every builder must reach, and the two",
+    "intermediate hashes say which half diverged.",
+    "",
+    "A 64-bit value: a ciphertext of 32 bytes, the signer it is encrypted to, the account that will call the app",
+    "and the app. The domain is bubble's request domain, EIP712Domain(string name,string version,uint256 chainId).",
+    "Hashes were produced with eth_account and are confirmed by ethers."
+  ],
+  "ciphertext": "0x1111111111111111111111111111111111111111111111111111111111111111",
+  "bitSize": 64,
+  "signer": "0x3333333333333333333333333333333333333333",
+  "account": "0x2222222222222222222222222222222222222222",
+  "app": "0x6666666666666666666666666666666666666666",
+  "chainId": 421614,
+  "typeString": "ValidateCiphertext(bytes ciphertext,uint16 bitSize,address signer,address account,address app)",
+  "domainSeparator": "0xdd67895b9ac8359a32b3f553a11e65a7399a9489bdf5beb7832df2ab13646e22",
+  "structHash": "0x617fd45a81603b92031cb31128e706d6619d4901397df54d92f9c831889ff476",
+  "digest": "0xff148a3acac1167277e83f7b2c5703f5e7a341aff432e5e1c935ccb0b0a847e2"
+}
