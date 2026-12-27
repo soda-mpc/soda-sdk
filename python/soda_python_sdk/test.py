@@ -508,7 +508,8 @@ class TestMpcHelper(unittest.TestCase):
                 tampered["message"][field] = value
                 self.assertNotEqual(recover_address_from_eip712_signature(tampered, signature), signer)
 
-        # The shared vector is the one the js/ and ts/ suites read. All of them must produce the same digest.
+        # The shared vectors are the ones the js/ and ts/ suites read. All of them must produce the same digests,
+        # for a ciphertext of one block and for the two blocks of a 256-bit value.
         vector_path = os.path.join(os.path.dirname(__file__), "..", "..", "testVectors", "validateCiphertext.json")
         with open(vector_path) as f:
             v = json.load(f)
@@ -516,18 +517,26 @@ class TestMpcHelper(unittest.TestCase):
         def from_hex(value):
             return bytes.fromhex(value[2:])
 
-        message = eip712_signed_message(build_validate_ciphertext_typed_data(
-            from_hex(v["ciphertext"]), v["bitSize"], v["signer"], v["account"], v["app"], v["chainId"]))
-        # The signed message is 0x19 0x01, then the domain separator, then the struct hash
-        self.assertEqual(message, b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(v["structHash"]))
-        self.assertEqual(keccak(message), from_hex(v["digest"]))
+        for case in v["cases"]:
+            with self.subTest(bit_size=case["bitSize"]):
+                message = eip712_signed_message(build_validate_ciphertext_typed_data(
+                    from_hex(case["ciphertext"]), case["bitSize"], v["signer"], v["account"], v["app"], v["chainId"]))
+                # The signed message is 0x19 0x01, then the domain separator, then the struct hash
+                self.assertEqual(message, b"\x19\x01" + from_hex(v["domainSeparator"]) + from_hex(case["structHash"]))
+                self.assertEqual(keccak(message), from_hex(case["digest"]))
 
-        # A 256-bit value takes a ciphertext of two blocks
-        build_validate_ciphertext_typed_data(ciphertext * 2, MAX_PLAINTEXT_BIT_SIZE, signer, account, app, 421614)
+        # A 128-bit value, the largest below 256 bits, takes one block and not two
+        build_validate_ciphertext_typed_data(ciphertext, 128, signer, account, app, 421614)
+        with self.assertRaises(ValueError):
+            build_validate_ciphertext_typed_data(ciphertext * 2, 128, signer, account, app, 421614)
 
         # Sizes and types are checked
         with self.assertRaises(ValueError):  # the ciphertext is not 32 bytes
             build_validate_ciphertext_typed_data(ciphertext[:-1], bit_size, signer, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "ciphertext must be bytes"):  # a string of 32 characters
+            build_validate_ciphertext_typed_data("1" * 32, bit_size, signer, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "ciphertext must be bytes"):  # a hex string
+            build_validate_ciphertext_typed_data("0x" + ciphertext.hex(), bit_size, signer, account, app, 421614)
         with self.assertRaises(ValueError):  # two blocks for a value that is not 256 bits
             build_validate_ciphertext_typed_data(ciphertext * 2, bit_size, signer, account, app, 421614)
         with self.assertRaises(ValueError):  # one block for a 256-bit value
@@ -542,6 +551,17 @@ class TestMpcHelper(unittest.TestCase):
             build_validate_ciphertext_typed_data(ciphertext, 64.0, signer, account, app, 421614)
         with self.assertRaises(ValueError):  # the app is not an address
             build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app[:-1], 421614)
+
+        # A request with no chain, or with a zero address, is one bubble refuses
+        with self.assertRaisesRegex(ValueError, "chain_id must be"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, app, 0)
+        zero_address = "0x" + "00" * 20
+        with self.assertRaisesRegex(ValueError, "signer must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, zero_address, account, app, 421614)
+        with self.assertRaisesRegex(ValueError, "account must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, zero_address, app, 421614)
+        with self.assertRaisesRegex(ValueError, "app must not be the zero address"):
+            build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, zero_address, 421614)
 
     def test_fixedMSG_Signature(self):
         # Arrange

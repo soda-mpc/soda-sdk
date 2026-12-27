@@ -215,6 +215,14 @@ def _require_chain_id(chain_id):
         raise ValueError(f"chain_id must be an int from 0 to {MAX_CHAIN_ID}")
 
 
+def _non_zero_address(value, name):
+    """Return the checksummed form of an address. Raise ValueError for the zero address."""
+    address = Web3.to_checksum_address(value)
+    if int(address, 16) == 0:
+        raise ValueError(f"{name} must not be the zero address")
+    return address
+
+
 def _rsa_public_key_as_hex(rsa_public_key):
     """Return the RSA public key, given as bytes or as a 0x-prefixed hex string, as the hex string of an EIP-712 bytes."""
     if isinstance(rsa_public_key, (bytes, bytearray)):
@@ -462,10 +470,17 @@ def build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, 
     half), bit_size the bit size of the value as an int (1 for a bool, or 8, 16, 32, 64, 128 or 256), signer
     the user who signs, account the address that will call the app with the handle, and app the contract that
     will use it.
+
+    bubble refuses a request with no chain, or with a signer, account or app that is the zero address, so the
+    builder refuses them too.
     """
     _require_chain_id(chain_id)
+    if chain_id == 0:
+        raise ValueError("chain_id must be the chain of the app for a validate-ciphertext request, got 0")
     if not isinstance(bit_size, int) or isinstance(bit_size, bool) or bit_size not in VALUE_BIT_SIZES:
         raise ValueError(f"bit_size must be an int, one of {VALUE_BIT_SIZES}")
+    if not isinstance(ciphertext, (bytes, bytearray)):
+        raise ValueError(f"ciphertext must be bytes or bytearray, got {type(ciphertext).__name__}")
     ciphertext_size = 2 * CT_SIZE if bit_size == MAX_PLAINTEXT_BIT_SIZE else CT_SIZE
     if len(ciphertext) != ciphertext_size:
         raise ValueError(f"ciphertext must be exactly {ciphertext_size} bytes for a {bit_size}-bit value, got {len(ciphertext)}")
@@ -486,9 +501,9 @@ def build_validate_ciphertext_typed_data(ciphertext, bit_size, signer, account, 
         "message": {
             "ciphertext": "0x" + bytes(ciphertext).hex(),
             "bitSize": bit_size,
-            "signer": Web3.to_checksum_address(signer),
-            "account": Web3.to_checksum_address(account),
-            "app": Web3.to_checksum_address(app),
+            "signer": _non_zero_address(signer, "signer"),
+            "account": _non_zero_address(account, "account"),
+            "app": _non_zero_address(app, "app"),
         },
     }
 

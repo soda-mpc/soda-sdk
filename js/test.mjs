@@ -510,18 +510,22 @@ describe('Crypto Tests', () => {
             );
         }
 
-        // The shared vector is the one the ts/ and python/ suites read. All of them must produce the same digest.
+        // The shared vectors are the ones the ts/ and python/ suites read. All of them must produce the same
+        // digests, for a ciphertext of one block and for the two blocks of a 256-bit value.
         const v = JSON.parse(fs.readFileSync(VALIDATE_CIPHERTEXT_VECTOR_PATH, 'utf8'));
         const fromHex = (value) => Buffer.from(value.slice(2), 'hex');
-        const message = eip712SignedMessage(buildValidateCiphertextTypedData(
-            fromHex(v.ciphertext), v.bitSize, fromHex(v.signer), fromHex(v.account), fromHex(v.app), v.chainId));
-        // The signed message is 0x19 0x01, then the domain separator, then the struct hash
-        assert.strictEqual(message.toString('hex'), '1901' + v.domainSeparator.slice(2) + v.structHash.slice(2));
-        assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), v.digest.slice(2));
+        for (const c of v.cases) {
+            const message = eip712SignedMessage(buildValidateCiphertextTypedData(
+                fromHex(c.ciphertext), c.bitSize, fromHex(v.signer), fromHex(v.account), fromHex(v.app), v.chainId));
+            // The signed message is 0x19 0x01, then the domain separator, then the struct hash
+            assert.strictEqual(message.toString('hex'), '1901' + v.domainSeparator.slice(2) + c.structHash.slice(2));
+            assert.strictEqual(ethereumjsUtil.keccak256(message).toString('hex'), c.digest.slice(2));
+        }
 
-        // A 256-bit value takes a ciphertext of two blocks
         const twoBlocks = Buffer.alloc(2 * CT_SIZE, 0x11);
-        buildValidateCiphertextTypedData(twoBlocks, MAX_PLAINTEXT_BIT_SIZE, signer, account, app, 421614);
+        // A 128-bit value, the largest below 256 bits, takes one block and not two
+        buildValidateCiphertextTypedData(ciphertext, 128, signer, account, app, 421614);
+        assert.throws(() => buildValidateCiphertextTypedData(twoBlocks, 128, signer, account, app, 421614));
 
         // Sizes and types are checked
         // the ciphertext is not 32 bytes
@@ -538,6 +542,13 @@ describe('Crypto Tests', () => {
         assert.throws(() => buildValidateCiphertextTypedData(ciphertext, '64', signer, account, app, 421614));
         // the app is not 20 bytes
         assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app.subarray(1), 421614));
+
+        // A request with no chain, or with a zero address, is one bubble refuses
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app, 0), /chainId must be/);
+        const zeroAddress = Buffer.alloc(ADDRESS_SIZE);
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, zeroAddress, account, app, 421614), /signer must not be the zero address/);
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, signer, zeroAddress, app, 421614), /account must not be the zero address/);
+        assert.throws(() => buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, zeroAddress, 421614), /app must not be the zero address/);
     });
 
     // Test case for verify signature

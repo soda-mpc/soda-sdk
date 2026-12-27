@@ -16,7 +16,7 @@ export const MAX_PLAINTEXT_BIT_SIZE = 256;
 export const SIGNATURE_SIZE = 65; // r (32 bytes) + s (32 bytes) + v (1 byte)
 export const EC_PUBLIC_KEY_SIZE = 65; // Uncompressed public key (0x04 + X + Y)
 export const BYTES32_SIZE = 32; // size of an EIP-712 bytes32 element (e.g. an encrypt-to-user handle)
-export const VALUE_BIT_SIZES = [1, 8, 16, 32, 64, 128, 256]; // the bit sizes an encrypted value can have; 1 is a bool
+export const VALUE_BIT_SIZES = Object.freeze([1, 8, 16, 32, 64, 128, 256]); // the bit sizes an encrypted value can have; 1 is a bool
 export const EIP712_DOMAIN_NAME = "SodaLabs MPC";
 export const EIP712_DOMAIN_VERSION = "1";
 export const ONBOARD_USER_CHAIN_ID = 0; // the chain id of an onboard-user request, which names no chain
@@ -426,6 +426,15 @@ function hexOfSize(value, size, name) {
     return hex;
 }
 
+// Returns the checksummed form of an address, and refuses the zero address.
+function nonZeroAddress(value, name) {
+    const address = ethers.getAddress(ethers.hexlify(value));
+    if (address === ethers.ZeroAddress) {
+        throw new Error(`${name} must not be the zero address`);
+    }
+    return address;
+}
+
 // Builds EIP-712 typed data for a burn-note request: a user asking bubble to burn a note off-chain.
 //
 // It is bubble's own request domain, like the onboarding and encrypt-to-user builders, not the verifier's:
@@ -479,8 +488,13 @@ export function buildBurnNoteTypedData(xCiphertext, qCiphertext, y, token, user,
 // half), bitSize the bit size of the value as a number (1 for a bool, or 8, 16, 32, 64, 128 or 256), signer
 // the user who signs, account the address that will call the app with the handle, and app the contract that
 // will use it (20 bytes each).
+// bubble refuses a request with no chain, or with a signer, account or app that is the zero address, so the
+// builder refuses them too.
 export function buildValidateCiphertextTypedData(ciphertext, bitSize, signer, account, app, chainId) {
     requireChainId(chainId);
+    if (chainId === 0) {
+        throw new Error("chainId must be the chain of the app for a validate-ciphertext request, got 0");
+    }
     if (!VALUE_BIT_SIZES.includes(bitSize)) {
         throw new Error(`bitSize must be a number, one of ${VALUE_BIT_SIZES.join(", ")}`);
     }
@@ -502,9 +516,9 @@ export function buildValidateCiphertextTypedData(ciphertext, bitSize, signer, ac
         message: {
             ciphertext: ciphertextHex,
             bitSize,
-            signer: ethers.getAddress(ethers.hexlify(signer)),
-            account: ethers.getAddress(ethers.hexlify(account)),
-            app: ethers.getAddress(ethers.hexlify(app)),
+            signer: nonZeroAddress(signer, "signer"),
+            account: nonZeroAddress(account, "account"),
+            app: nonZeroAddress(app, "app"),
         },
     };
 }
