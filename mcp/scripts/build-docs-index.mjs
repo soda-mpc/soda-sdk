@@ -250,7 +250,8 @@ export function splitSections(title, lines) {
 // Exclusions
 //
 // Passages that must not be served by search_docs until the docs are updated (docs#16: the
-// deployed ConfidentialERC20Wrapper has no observer or disclosure extension). A listed section
+// deployed ConfidentialERC20Wrapper has no observer or disclosure extension), plus the Welcome-page
+// sentence about optional disclosure extensions. A listed section
 // is dropped whole; a listed sentence is removed verbatim from its section and the rest of the
 // section is kept unchanged. Quoted text is never edited. An entry that no longer matches is
 // reported and skipped, and the final check below fails the build if observer wording remains.
@@ -263,6 +264,11 @@ export const EXCLUSIONS = {
       heading: "ZK Building Block, Verifiable Privacy & Selective Disclosure",
       sentence:
         "For ERC-7984 tokens, the optional observer extension can give auditors and regulators view-only access: **privacy on YOUR terms**.",
+    },
+    {
+      page: "Welcome",
+      heading: "Welcome",
+      sentence: "Optional extensions support selective disclosure and view-only access for auditors and regulators.",
     },
   ],
 };

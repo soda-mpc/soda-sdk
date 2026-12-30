@@ -1,5 +1,5 @@
 // The bundled docs snapshot leaves out the ERC-7984 observer section and the glossary observer
-// sentence until docs#16 lands, and every search result carries the snapshot label.
+// sentence until docs#16 lands, plus the Welcome-page extensions sentence, and every search result carries the snapshot label.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -38,6 +38,9 @@ const GLOSSARY_SECTION = "ZK Building Block, Verifiable Privacy & Selective Disc
 const GLOSSARY_SENTENCE =
   "For ERC-7984 tokens, the optional observer extension can give auditors and regulators view-only access: **privacy on YOUR terms**.";
 
+const WELCOME_PAGE = "Welcome";
+const WELCOME_SENTENCE = "Optional extensions support selective disclosure and view-only access for auditors and regulators.";
+
 const OBSERVER_WORDING = /observer extension|give observers|isObserver|totalSupplyObserver|Observers can read/i;
 const QUERIES = ["auditor", "regulator", "observer", "observers", "selective disclosure", "view access", "isObserver", "privacy on your terms"];
 
@@ -60,6 +63,20 @@ describe("bundled docs index exclusions", () => {
       s.content,
       "Garbled circuits are a well-known **building block used in zero-knowledge (ZK) constructions**. While Bubble does not rely on standalone SNARK/STARK proving circuits, it delivers private transfers, hidden amounts, shielded balances, verifiable execution, and optional **selective disclosure** via GC-MPC. Encrypted values are governed by an on-chain **Access Control List (ACL)**.",
     );
+  });
+
+  test("the Welcome-page extensions sentence is removed and the surrounding text is kept", () => {
+    const s = page(WELCOME_PAGE).sections.find((x) => x.heading === WELCOME_PAGE)!;
+    assert.ok(s, "Welcome section missing");
+    assert.ok(!s.content.includes("Optional extensions support"));
+    assert.ok(
+      s.content.includes(
+        "keeping balances and confidential payment amounts encrypted on public blockchains. Garbled circuits provide one-time FHE",
+      ),
+    );
+    for (const p of index.pages) {
+      for (const x of p.sections) assert.ok(!x.content.includes(WELCOME_SENTENCE), `${p.title} > ${x.heading}`);
+    }
   });
 
   test("no observer-extension wording remains anywhere in the index", async () => {
@@ -110,6 +127,10 @@ describe("search_docs result label", () => {
 
 describe("build-docs-index exclusions (fixture)", () => {
   const FIXTURE = [
+    "# Welcome (https://docs.sodalabs.xyz/)",
+    "",
+    "Bubble keeps amounts encrypted on public blockchains. " + WELCOME_SENTENCE + " Garbled circuits stay.",
+    "",
     "# Glossary & Concepts (https://docs.sodalabs.xyz/glossary)",
     "",
     `## ${GLOSSARY_SECTION}`,
@@ -136,7 +157,7 @@ describe("build-docs-index exclusions (fixture)", () => {
     "",
   ].join("\n");
 
-  test("buildDocsIndex drops the section and the sentence and reports both", async () => {
+  test("buildDocsIndex drops the section and both sentences and reports all three", async () => {
     const { buildDocsIndex } = await loadScript();
     let report: { applied: string[]; missing: string[] } | undefined;
     const built = buildDocsIndex(FIXTURE, "2026-01-01T00:00:00.000Z", { report: (r) => (report = r) });
@@ -145,7 +166,9 @@ describe("build-docs-index exclusions (fixture)", () => {
     assert.deepEqual(erc.sections.map((s) => s.heading), ["Wrapping", "Gasless"]);
     assert.equal(glossary.sections.find((s) => s.heading === GLOSSARY_SECTION)!.content, "Encrypted values are governed by an on-chain **Access Control List (ACL)**.");
     assert.equal(glossary.sections.find((s) => s.heading === "Other term")!.content, "Unrelated text stays.");
-    assert.equal(report!.applied.length, 2);
+    const welcome = built.pages.find((p) => p.title === WELCOME_PAGE)!;
+    assert.equal(welcome.sections.find((s) => s.heading === WELCOME_PAGE)!.content, "Bubble keeps amounts encrypted on public blockchains. Garbled circuits stay.");
+    assert.equal(report!.applied.length, 3);
     assert.deepEqual(report!.missing, []);
     assert.equal(built.generatedAt, "2026-01-01T00:00:00.000Z");
   });
@@ -175,9 +198,12 @@ describe("build-docs-index exclusions (fixture)", () => {
     assert.deepEqual(r.pages.map((p) => [p.title, p.sections.length]), [[ERC_PAGE, 0], ["Empty page", 0]]);
   });
 
-  test("the configured exclusions are exactly the two docs#16 passages", async () => {
+  test("the configured exclusions are exactly the two docs#16 passages and the Welcome sentence", async () => {
     const { EXCLUSIONS } = await loadScript();
     assert.deepEqual(EXCLUSIONS.sections, [{ page: ERC_PAGE, heading: OBSERVER_SECTION }]);
-    assert.deepEqual(EXCLUSIONS.sentences, [{ page: GLOSSARY_PAGE, heading: GLOSSARY_SECTION, sentence: GLOSSARY_SENTENCE }]);
+    assert.deepEqual(EXCLUSIONS.sentences, [
+      { page: GLOSSARY_PAGE, heading: GLOSSARY_SECTION, sentence: GLOSSARY_SENTENCE },
+      { page: WELCOME_PAGE, heading: WELCOME_PAGE, sentence: WELCOME_SENTENCE },
+    ]);
   });
 });
