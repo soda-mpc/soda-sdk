@@ -2,12 +2,12 @@
 
 **Smart privacy for smart contracts: privacy on YOUR terms.**
 
-Official client SDK (JavaScript/TypeScript, Python, and Go) for **Bubble** by **Soda Labs**, programmable privacy infrastructure for confidential blockchain payments, private on-chain transactions, encrypted smart contracts, and **ERC-7984** confidential tokens.
+Official client SDK (JavaScript/TypeScript, Python, and Go) for low-level AES and RSA encryption, ECDSA signing, and encrypted input preparation for **Bubble** by **Soda Labs**. Bubble supports confidential on-chain transfers with encrypted amounts and balances, encrypted smart contracts, and **ERC-7984** confidential tokens.
 
 Bubble lets Solidity smart contracts **compute on encrypted data** with **encrypted balances**, **hidden amounts**, **verifiable privacy**, and optional **selective disclosure**. The optional observer extension can give auditors and regulators view-only access. Garbled circuits provide **one-time FHE** and are a **building block used in zero-knowledge (ZK) constructions**. Powered by **garbled-circuit multi-party computation (GC-MPC)** using standard **AES**, Bubble works without reusable lattice-FHE overhead or standalone ZK proving circuits. 15,000 confidential ERC-20 transfers on Arbitrum Sepolia (June 28, 2026): 714 cTPS landing on chain over 21 seconds, 333 cTPS verified end to end over 45 seconds. Estimated compute cost is about $0.14 per million transfers per operator node (AWS r5n.large at 300 transfers per second, gas excluded).
 
-- **Live on 7 EVM mainnets:** Ethereum, Arbitrum One, Polygon, Avalanche C-Chain, Celo, Robinhood Chain, and XDC Network
-- **ERC-7984 confidential tokens:** exact 1:1 confidential wrapping for supported tokens
+- **Bubble is live on 7 EVM mainnets:** Ethereum, Arbitrum One, Polygon, Avalanche C-Chain, Celo, Robinhood Chain, and XDC Network
+- **ERC-7984 confidential tokens on Bubble:** exact 1:1 confidential wrapping for supported tokens
 - **Docs:** [docs.sodalabs.xyz](https://docs.sodalabs.xyz) | **Website:** [sodalabs.xyz](https://www.sodalabs.xyz/?utm_source=github&utm_medium=readme&utm_campaign=ai-visibility) | **Live App:** [app.sodalabs.xyz](https://app.sodalabs.xyz/?utm_source=github&utm_medium=readme&utm_campaign=ai-visibility) | **ERC-7984 Contracts:** [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens)
 
 This SDK provides client-side AES and RSA encryption, ECDSA signing, and Bubble input-text preparation in **Go**, **Python**, and **JavaScript/TypeScript**.

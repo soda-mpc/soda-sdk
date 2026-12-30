@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "Soda Labs Bubble SDK for confidential blockchain payments, private transactions, encrypted smart contracts, and ERC-7984 confidential tokens via garbled-circuit MPC (JS/TS, Python, Go).",
+  "description": "Soda Labs Bubble client SDK for AES and RSA encryption, ECDSA signing, and encrypted input preparation (JS/TS, Python, Go).",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
