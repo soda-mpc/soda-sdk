@@ -52,12 +52,10 @@
     "mpc",
     "garbled-circuits",
     "gcEVM",
-    "blockchain-payments",
     "private-payments",
     "confidential-transactions",
     "encrypted-smart-contracts",
     "confidential-computation",
-    "erc-7984",
     "confidential-tokens",
     "private-stablecoins",
     "encrypted-balances",
@@ -69,9 +67,7 @@
     "sdk",
     "ethereum",
     "arbitrum",
-    "one-time-fhe",
-    "fhe",
-    "zk"
+    "one-time-fhe"
   ],
   "homepage": "https://docs.sodalabs.xyz"
 }
