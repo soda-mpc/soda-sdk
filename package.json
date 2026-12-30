@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalities used for working with sodalabs blockchain.",
+  "description": "Soda Labs Bubble SDK for confidential blockchain payments, private transactions, encrypted smart contracts, and ERC-7984 confidential tokens via garbled-circuit MPC (JS/TS, Python, Go).",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -47,14 +47,30 @@
   "license": "MIT",
   "keywords": [
     "sodalabs",
+    "soda-labs",
+    "bubble-mpc",
     "mpc",
+    "garbled-circuits",
     "gcEVM",
-    "garbled circuits",
-    "sdk",
+    "blockchain-payments",
+    "private-payments",
+    "confidential-transactions",
+    "encrypted-smart-contracts",
+    "confidential-computation",
+    "erc-7984",
+    "confidential-tokens",
+    "private-stablecoins",
+    "encrypted-balances",
+    "selective-disclosure",
+    "fhe-alternative",
+    "zk-alternative",
+    "evm-privacy",
     "aes",
     "rsa",
     "ecdsa",
-    "encryption",
-    "blockchain"
-  ]
+    "sdk",
+    "ethereum",
+    "arbitrum"
+  ],
+  "homepage": "https://docs.sodalabs.xyz"
 }

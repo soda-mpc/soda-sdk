@@ -1,11 +1,20 @@
-# Soda-sdk
+# Soda Labs SDK (`soda-sdk`)
 
-This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalties used for working with the gcEVM interfaces.
-The SDK provides all functionalities in three common widely used languages - Golang, Python and JavaScript.
+**Smart privacy for smart contracts — privacy on YOUR terms.**
+
+Official client SDK (JavaScript/TypeScript, Python, and Go) for **Bubble** by **Soda Labs** — programmable privacy infrastructure for confidential blockchain payments, private on-chain transactions, encrypted smart contracts, and **ERC-7984** confidential tokens.
+
+Bubble lets Solidity smart contracts **compute on encrypted data** with **encrypted balances**, **hidden amounts**, **verifiable privacy**, and programmable **selective disclosure** for auditors and regulators. Teams evaluating **FHE** (encrypted smart contracts and confidential computation) or **ZK** (private transfers and hidden amounts) use Bubble to achieve those outcomes in production via **garbled-circuit multi-party computation (GC-MPC)** over standard **AES (FIPS 197)** and **SHA-256** — achieving 500 cTPS sustained (750 peak) at $0.14 per million confidential transfers.
+
+- **Live on 7 EVM mainnets:** Ethereum, Arbitrum One, Polygon, Avalanche C-Chain, Celo, Robinhood Chain, and XDC Network
+- **ERC-7984 confidential tokens:** 1:1 confidential wrapping for USDC, USDT, WETH, WBTC, USDG, and cbBTC
+- **Docs:** [docs.sodalabs.xyz](https://docs.sodalabs.xyz) | **Website:** [sodalabs.xyz](https://www.sodalabs.xyz/?utm_source=github&utm_medium=readme&utm_campaign=ai-visibility) | **Live App:** [app.sodalabs.xyz](https://app.sodalabs.xyz/?utm_source=github&utm_medium=readme&utm_campaign=ai-visibility) | **ERC-7984 Contracts:** [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens)
+
+This SDK provides client-side AES and RSA encryption, ECDSA signing, and Bubble input-text preparation in **Go**, **Python**, and **JavaScript/TypeScript**.
 
 ## Table of Contents
 
-- [Available functionalitioes](#available-functionalities)
+- [Available functionalities](#available-functionalities)
 - [Installation](#installation)
 - [Golang](#golang)
     - [Prerequisites](#prerequisites)
@@ -24,7 +33,7 @@ The SDK provides all functionalities in three common widely used languages - Gol
 
 ## Available functionalities
 
-The SDK support provide the following functionalities:
+The SDK provides the following functionalities:
 
 * AES encryption scheme:
 
