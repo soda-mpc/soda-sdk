@@ -231,16 +231,12 @@ export function howToWrap(method: WrapMethod = "all", chain?: ChainEntry): strin
 // ---------------------------------------------------------------------------
 // how_to_transfer
 
-const PREPARE_IT256_SIGNATURE = `// soda-sdk, ts/crypto.ts
+const PREPARE_IT256_SIGNATURE = `// soda-bubble-sdk, ts/crypto.ts
 export function prepareIT256(
   plaintext: bigint,
   userAesKey: Buffer,
-  sender: Buffer,
-  contract: Buffer,
-  hashFunc: Buffer,
-  signingKey: Buffer,
-  eip191 = false,
-): { ciphertext: { ciphertextHigh: bigint; ciphertextLow: bigint }; signature: Buffer }
+  userAddress: Buffer,
+): { userAddress: Buffer; ciphertext: { ciphertextHigh: bigint; ciphertextLow: bigint } }
 
 export function reconstructUserKey(privateKey: Buffer, encryptedKeyShare0: string, encryptedKeyShare1: string): Buffer`;
 
@@ -251,6 +247,7 @@ import { generateRSAKeyPair, reconstructUserKey, buildOnboardUserTypedData, sign
 import { Contract, JsonRpcProvider, Wallet, getBytes } from "ethers";
 
 const PROXY_URL = "https://proxy.bubble.sodalabs.xyz"; // testnet: https://proxy.testnet.bubble.sodalabs.xyz
+const GC_VERIFIER = process.env.GC_VERIFIER!; // GCVerifier of this chain, see get_contract_addresses
 const wallet = new Wallet(process.env.PRIVATE_KEY!);
 
 const { publicKey, privateKey } = await generateRSAKeyPair();
@@ -287,7 +284,7 @@ const aesKey = reconstructUserKey(privateKey, ct.subarray(0, 256).toString("hex"
 
 const TS_TRANSFER = `
 // Steps 2 and 3: encrypt the amount and call confidentialTransfer(to, amount, data).
-import { prepareIT256, getFuncSig } from "gcevm-sdk"; // soda-sdk TypeScript package (ts/crypto.ts)
+import { prepareIT256 } from "soda-bubble-sdk";
 import { AbiCoder, Contract, JsonRpcProvider, Wallet, getBytes, keccak256, parseUnits } from "ethers";
 
 const IT_UINT256 = "tuple(address userAddress, tuple(uint256 ciphertextHigh, uint256 ciphertextLow) ciphertext)";
@@ -303,11 +300,8 @@ const value = parseUnits("25", await token.decimals());
 
 const { ciphertext } = prepareIT256(
   value,
-  Buffer.from(process.env.USER_AES_KEY!, "hex"),          // standard AES key from onboarding
-  Buffer.from(getBytes(signer.address)),                  // sender
-  Buffer.from(getBytes(TOKEN)),                           // contract that validates the input
-  getFuncSig("confidentialTransfer(address,bytes32,bytes)"),
-  Buffer.from(getBytes(process.env.PRIVATE_KEY!)),        // signing key used by prepareIT256
+  Buffer.from(process.env.USER_AES_KEY!, "hex"),  // standard AES key from onboarding
+  Buffer.from(getBytes(signer.address)),          // sender
 );
 
 // Soda's ERC-7984 tokens accept: data = abi.encode(itUint256), amount = keccak256(data).
@@ -324,8 +318,18 @@ await (await token["confidentialTransfer(address,bytes32,bytes)"](RECIPIENT, amo
 const TS_READ = `
 // Step 4: read the balance handle and decrypt it through the Bubble HTTP API (/encrypt-to-user).
 // Condensed from ${URLS.encryptToUser}
+// Self-contained: this module declares everything it uses, so run it as its own file.
 import { decrypt, buildEncryptToUserTypedData, buildEncryptToUserResultTypedData, eip712SignedMessage,
          signEIP712, verifySignatures } from "soda-bubble-sdk";
+import { Contract, JsonRpcProvider, Wallet, getBytes } from "ethers";
+
+const PROXY_URL = "https://proxy.bubble.sodalabs.xyz"; // testnet: https://proxy.testnet.bubble.sodalabs.xyz
+const GC_VERIFIER = process.env.GC_VERIFIER!; // GCVerifier of this chain, see get_contract_addresses
+const TOKEN = process.env.TOKEN!; // confidential token address, see list_confidential_tokens
+
+const signer = new Wallet(process.env.PRIVATE_KEY!, new JsonRpcProvider(process.env.RPC_URL));
+const token = new Contract(TOKEN, ["function confidentialBalanceOf(address account) view returns (bytes32)"], signer);
+const verifier = new Contract(GC_VERIFIER, ["function getSigners() view returns (address[])", "function getN() view returns (uint256)", "function getT() view returns (uint256)"], new JsonRpcProvider(process.env.RPC_URL));
 
 const handle: string = await token.confidentialBalanceOf(signer.address); // bytes32 handle, not the value
 const handleBytes = Buffer.from(getBytes(handle));
@@ -346,8 +350,7 @@ if (!res.ok) throw new Error(await res.text()); // 403: no ACL rights on the han
 const { output, mpc_signatures } = await res.json();
 const encrypted = Buffer.from(output, "base64");
 
-// Verify mpc_signatures against the chain's GCVerifier before trusting the output
-// (verifier as in the onboarding snippet, pointed at the GCVerifier of this chain).
+// Verify mpc_signatures against the chain's GCVerifier before trusting the output.
 const signers = [...(await verifier.getSigners())];
 const N = Number(await verifier.getN());
 const T = Number(await verifier.getT());
@@ -363,8 +366,8 @@ const balance = [...plain].reduce((a, b) => (a << 8n) | BigInt(b), 0n);
 `;
 
 const PY_TRANSFER = `
-# Python: soda-sdk (python/soda_python_sdk/crypto.py)
-#   prepare_IT_256(plaintext, user_aes_key, sender, contract, func_sig, signing_key, eip191=False)
+# Python: soda-bubble-sdk (soda-sdk branch bubble, python/soda_python_sdk/crypto.py)
+#   prepare_IT_256(plaintext, user_aes_key, sender)
 #   recover_user_key(private_key_bytes, encrypted_key_share0, encrypted_key_share1)
 # Onboarding and reading balances follow the Python examples at:
 #   ${URLS.onboard}
@@ -380,6 +383,8 @@ account = Account.from_key(os.environ["PRIVATE_KEY"])
 user_aes_key = bytes.fromhex(os.environ["USER_AES_KEY"])  # standard AES key from onboarding
 
 token = w3.eth.contract(address=TOKEN, abi=[
+    {"type": "function", "name": "decimals", "stateMutability": "view",
+     "inputs": [], "outputs": [{"type": "uint8"}]},
     {"type": "function", "name": "confidentialTransfer", "stateMutability": "nonpayable",
      "inputs": [{"name": "to", "type": "address"}, {"name": "amount", "type": "bytes32"}, {"name": "data", "type": "bytes"}],
      "outputs": [{"type": "bytes32"}]},
@@ -387,13 +392,12 @@ token = w3.eth.contract(address=TOKEN, abi=[
      "inputs": [{"name": "account", "type": "address"}], "outputs": [{"type": "bytes32"}]},
 ])
 
-# Step 2: encrypt the amount (returns ((ciphertext_high, ciphertext_low), signature)).
-# Pass sender and contract objects with an .address attribute, as the SDK expects.
-(ct_high, ct_low), _signature = prepare_IT_256(
-    25 * 10**6,  # 25 units of a 6-decimal token such as USDC
-    user_aes_key, account, token,
-    "confidentialTransfer(address,bytes32,bytes)",
-    bytes.fromhex(os.environ["PRIVATE_KEY"].removeprefix("0x")),
+# Step 2: encrypt the amount (returns (sender, (ciphertext_high, ciphertext_low))).
+# 25 tokens in the token's own decimals (6 for USDC, 8 for WBTC, 18 for WETH).
+amount_units = 25 * 10 ** token.functions.decimals().call()
+_, (ct_high, ct_low) = prepare_IT_256(
+    amount_units,
+    user_aes_key, account.address,
 )
 
 # Step 3: data = abi.encode(itUint256), amount = keccak256(data)
@@ -466,10 +470,10 @@ export function howToTransfer(language: TransferLanguage = "all"): string {
     "",
     "## Step 2: encrypt the amount",
     "",
-    "- TypeScript: `prepareIT256` from soda-sdk (`ts/crypto.ts`). Python: `prepare_IT_256`.",
+    "- TypeScript: `prepareIT256(plaintext, userAesKey, userAddress)` from `soda-bubble-sdk`. Python: `prepare_IT_256(plaintext, user_aes_key, sender)`.",
     "- The value is encrypted with the sender's standard AES key on the user's device before anything is sent.",
     "",
-    "Exact TypeScript signatures in soda-sdk:",
+    "Exact TypeScript signatures in soda-bubble-sdk (soda-sdk branch `bubble`):",
     fence("ts", PREPARE_IT256_SIGNATURE),
     "",
     "## Step 3: call the token",
@@ -495,6 +499,8 @@ export function howToTransfer(language: TransferLanguage = "all"): string {
   if (language === "typescript" || language === "all") {
     parts.push(
       "## TypeScript",
+      "",
+      "Each TypeScript snippet is a separate ES module: run each as its own file, so their declarations do not clash. In the transfer snippet, TOKEN is the confidential token address (see list_confidential_tokens) and RECIPIENT is the recipient address.",
       "",
       "Onboarding (once per environment):",
       fence("ts", TS_ONBOARD),

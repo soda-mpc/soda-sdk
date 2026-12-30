@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { loadContracts, loadDocsIndex } from "./data.js";
+import { capResponse } from "./limits.js";
 import {
   READ_ONLY_ANNOTATIONS,
   TOOL_DEFINITIONS,
@@ -18,7 +19,7 @@ export const SERVER_VERSION = "0.1.0";
 
 function toCallResult(r: ToolResult) {
   return {
-    content: [{ type: "text" as const, text: r.text }],
+    content: [{ type: "text" as const, text: capResponse(r.text) }],
     ...(r.isError ? { isError: true } : {}),
   };
 }

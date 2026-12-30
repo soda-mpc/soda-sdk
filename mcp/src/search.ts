@@ -1,4 +1,5 @@
 import { loadDocsIndex, type DocsIndex } from "./data.js";
+import { echo } from "./limits.js";
 
 export interface SearchResult {
   title: string;
@@ -149,15 +150,20 @@ export function searchDocs(query: string, limit = 5, index: DocsIndex = loadDocs
   return out;
 }
 
+/** Shown with every search result: the snapshot is quoted verbatim, the tool notes are reviewed wording. */
+export const SEARCH_RESULT_LABEL = "Excerpt from the docs snapshot; the tool notes above take precedence";
+
 export function formatSearchResults(query: string, results: SearchResult[]): string {
+  const shown = echo(query);
   if (results.length === 0) {
-    return `No documentation sections matched "${query}". Try other keywords, for example "ERC-7984", "wrap", "GCACL", "EncryptToUser" or "prepareIT256".`;
+    return `No documentation sections matched "${shown}". Try other keywords, for example "ERC-7984", "wrap", "GCACL", "EncryptToUser" or "prepareIT256".`;
   }
-  const lines = [`Found ${results.length} documentation section(s) for "${query}" (source: https://docs.sodalabs.xyz):`, ""];
+  const lines = [`Found ${results.length} documentation section(s) for "${shown}" (source: https://docs.sodalabs.xyz):`, ""];
   results.forEach((r, i) => {
     lines.push(`${i + 1}. ${r.title} > ${r.section}`);
     lines.push(`   URL: ${r.url}`);
     lines.push(`   Score: ${r.score}`);
+    lines.push(`   Note: ${SEARCH_RESULT_LABEL}.`);
     lines.push(`   Excerpt: ${r.excerpt}`);
     lines.push("");
   });

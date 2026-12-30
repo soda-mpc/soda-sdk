@@ -16,8 +16,8 @@ export const URLS = {
   acl: `${DOCS_BASE}/developer-guides/types-and-operations/access-control-list`,
   encryptedInputs: `${DOCS_BASE}/developer-guides/types-and-operations/encrypted-inputs`,
   sdkRepo: "https://github.com/soda-mpc/soda-sdk",
-  sdkCrypto: "https://github.com/soda-mpc/soda-sdk/blob/master/ts/crypto.ts",
-  sdkPython: "https://github.com/soda-mpc/soda-sdk/blob/master/python/soda_python_sdk/crypto.py",
+  sdkCrypto: "https://github.com/soda-mpc/soda-sdk/blob/bubble/ts/crypto.ts",
+  sdkPython: "https://github.com/soda-mpc/soda-sdk/blob/bubble/python/soda_python_sdk/crypto.py",
   tokenSource: "https://github.com/soda-mpc/confidential-tokens",
 } as const;
 
@@ -33,7 +33,7 @@ export const FACTS = {
     "After wrapping, confidential transfers hide transfer amounts and balances, while sender and recipient addresses stay visible.",
   handles: "Encrypted values are held by the MPC network, and the chain stores handles to them.",
   auditor:
-    "A holder can grant view access to specific encrypted values through the on-chain ACL; view access never allows moving funds.",
+    "A holder can grant an auditor or regulator time-limited view access to their encrypted values, either across all contracts or for one token contract, through the on-chain ACL. Viewing access never gives the right to move funds.",
   technology: "Bubble uses one-time FHE via garbled circuits (garbled-circuit MPC) with standard AES encryption.",
   userKey:
     "Each user has a standard AES key, reconstructed locally from two RSA-encrypted shares returned by onboarding. The key never leaves the user's machine.",

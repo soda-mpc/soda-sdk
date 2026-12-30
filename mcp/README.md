@@ -26,18 +26,18 @@ Code snippets in the guides show how *your* application would onboard users, enc
 - Wrap and unwrap amounts are visible on-chain, because they move the public underlying ERC-20 token.
 - Encrypted values are held by the MPC network, and the chain stores handles to them.
 - Bubble uses one-time FHE via garbled circuits (garbled-circuit MPC) with standard AES encryption.
-- A holder can grant view access to specific encrypted values through the on-chain ACL; view access never allows moving funds.
+- A holder can grant an auditor or regulator time-limited view access to their encrypted values, either across all contracts or for one token contract, through the on-chain ACL. Viewing access never gives the right to move funds.
 
 ## Tools
 
 | Tool | Parameters | Returns |
 | --- | --- | --- |
-| `search_docs` | `query` (string, required), `limit` (integer 1-15, default 5) | Matching doc sections: page title, source URL, section heading, relevance score, excerpt of about 400 characters |
+| `search_docs` | `query` (string, required), `limit` (integer 1-15, default 5) | Matching doc sections: page title, source URL, section heading, relevance score, excerpt of about 400 characters. Each result is labeled "Excerpt from the docs snapshot; the tool notes above take precedence". Two docs passages awaiting a docs update are left out of the snapshot (see `EXCLUSIONS` in `scripts/build-docs-index.mjs`) |
 | `list_supported_chains` | `include_testnets` (boolean, default `true`) | The 7 live mainnets (Ethereum, Arbitrum One, Polygon PoS, Avalanche C-Chain, Celo, Robinhood Chain, XDC Network) with chain IDs, environment and proxy `https://proxy.bubble.sodalabs.xyz`; testnets (Ethereum Sepolia, Arbitrum Sepolia) listed separately with proxy `https://proxy.testnet.bubble.sodalabs.xyz` |
 | `get_contract_addresses` | `chain` (string, optional: name, alias such as `eth`, `arb`, `matic`, `avax`, `xdc`, `robinhood`, `sepolia`, `arbitrum-sepolia`, or chain ID such as `1`, `42161`) | Host contracts, environment, HTTP proxy, ERC-7984 factory and implementation addresses, a note to use `MpcCore.sol`, source URLs. All chains when `chain` is omitted; an error listing valid chains when it is unknown |
 | `list_confidential_tokens` | `chain` (string, optional), `include_testnets` (boolean, default `false`) | ERC-7984 tokens per chain: underlying symbol, token address, token forwarder, note pool, pool forwarder, underlying ERC-20, plus factory and implementations. A testnet named in `chain` is returned even when `include_testnets` is `false` |
 | `how_to_wrap` | `method` (`approve_and_wrap`, `wrap_with_permit`, `unwrap`, `all`; default `all`), `chain` (string, optional) | Guide with ethers.js and Solidity snippets: 1:1 rate, `approve` + `wrap`, `wrapWithPermit`, `unwrap` / `finalizeUnwrap` / `claimUnwrapped`, visibility notes. With `chain`, includes that chain's token addresses |
-| `how_to_transfer` | `language` (`typescript`, `python`, `solidity`, `all`; default `all`) | Guide: onboarding through the Bubble HTTP API, `prepareIT256` / `prepare_IT_256`, `confidentialTransfer(to, amount, data)`, reading balances with `confidentialBalanceOf` and `/encrypt-to-user`, ACL view access |
+| `how_to_transfer` | `language` (`typescript`, `python`, `solidity`, `all`; default `all`) | Guide: onboarding through the Bubble HTTP API, `prepareIT256(plaintext, userAesKey, userAddress)` / `prepare_IT_256(plaintext, user_aes_key, sender)` from `soda-bubble-sdk`, `confidentialTransfer(to, amount, data)`, reading balances with `confidentialBalanceOf` and `/encrypt-to-user`, ACL view access |
 
 ## Install and configure
 
@@ -78,7 +78,7 @@ From npm (once `@sodalabs/mcp-server` is published):
   "mcpServers": {
     "soda": {
       "command": "npx",
-      "args": ["-y", "@sodalabs/mcp-server"]
+      "args": ["-y", "@sodalabs/mcp-server@0.1.0"]
     }
   }
 }
@@ -95,7 +95,7 @@ claude mcp add soda -- node /path/to/soda-sdk/mcp/dist/index.js
 With the CLI, from npm (once published):
 
 ```bash
-claude mcp add soda -- npx -y @sodalabs/mcp-server
+claude mcp add soda -- npx -y @sodalabs/mcp-server@0.1.0
 ```
 
 Or commit a project-scoped `.mcp.json` at the root of your repository:
@@ -111,7 +111,7 @@ Or commit a project-scoped `.mcp.json` at the root of your repository:
 }
 ```
 
-For the npm package, use `"command": "npx"` and `"args": ["-y", "@sodalabs/mcp-server"]`.
+For the npm package, use `"command": "npx"` and `"args": ["-y", "@sodalabs/mcp-server@0.1.0"]`.
 
 ## Development
 

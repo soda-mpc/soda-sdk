@@ -3,6 +3,7 @@ import { allChains, mainnets, resolveChain, testnets, unknownChainMessage } from
 import type { ChainEntry } from "./data.js";
 import { FACTS, MAINNET_PROXY, TESTNET_PROXY, URLS } from "./facts.js";
 import { howToTransfer, howToWrap, type TransferLanguage, type WrapMethod } from "./guides.js";
+import { MAX_CHAIN_LENGTH, MAX_QUERY_LENGTH, capResponse, truncate } from "./limits.js";
 import { formatSearchResults, searchDocs } from "./search.js";
 
 export interface ToolResult {
@@ -10,7 +11,10 @@ export interface ToolResult {
   isError?: boolean;
 }
 
-const json = (value: unknown): ToolResult => ({ text: JSON.stringify(value, null, 2) });
+const json = (value: unknown): ToolResult => ({ text: capResponse(JSON.stringify(value, null, 2)) });
+
+/** Shared schema for chain inputs: bounded length so the value can be resolved and echoed safely. */
+const chainSchema = () => z.string().max(MAX_CHAIN_LENGTH);
 
 const SOURCE_URLS = [URLS.contractAddresses, URLS.erc7984];
 
@@ -18,8 +22,10 @@ const SOURCE_URLS = [URLS.contractAddresses, URLS.erc7984];
 // Tool implementations (pure functions, used by the MCP server and by tests)
 
 export function searchDocsTool(args: { query: string; limit?: number }): ToolResult {
-  const limit = args.limit ?? 5;
-  return { text: formatSearchResults(args.query, searchDocs(args.query, limit)) };
+  // The schema enforces these bounds; they are repeated here for direct callers.
+  const limit = Math.min(15, Math.max(1, Math.trunc(args.limit ?? 5)));
+  const query = truncate(args.query, MAX_QUERY_LENGTH, "");
+  return { text: capResponse(formatSearchResults(query, searchDocs(query, limit))) };
 }
 
 function chainSummary(c: ChainEntry) {
@@ -78,7 +84,7 @@ function chainAddresses(c: ChainEntry) {
 export function getContractAddressesTool(args: { chain?: string } = {}): ToolResult {
   if (args.chain !== undefined && args.chain.trim() !== "") {
     const c = resolveChain(args.chain);
-    if (!c) return { text: unknownChainMessage(args.chain), isError: true };
+    if (!c) return { text: capResponse(unknownChainMessage(args.chain)), isError: true };
     return json(chainAddresses(c));
   }
   return json({
@@ -122,7 +128,7 @@ export function listConfidentialTokensTool(args: { chain?: string; include_testn
   let chains: ChainEntry[];
   if (args.chain !== undefined && args.chain.trim() !== "") {
     const c = resolveChain(args.chain);
-    if (!c) return { text: unknownChainMessage(args.chain), isError: true };
+    if (!c) return { text: capResponse(unknownChainMessage(args.chain)), isError: true };
     chains = [c]; // an explicitly requested testnet is returned even if include_testnets is false
   } else {
     chains = includeTestnets ? allChains() : mainnets();
@@ -143,13 +149,13 @@ export function howToWrapTool(args: { method?: WrapMethod; chain?: string } = {}
   let chain: ChainEntry | undefined;
   if (args.chain !== undefined && args.chain.trim() !== "") {
     chain = resolveChain(args.chain);
-    if (!chain) return { text: unknownChainMessage(args.chain), isError: true };
+    if (!chain) return { text: capResponse(unknownChainMessage(args.chain)), isError: true };
   }
-  return { text: howToWrap(args.method ?? "all", chain) };
+  return { text: capResponse(howToWrap(args.method ?? "all", chain)) };
 }
 
 export function howToTransferTool(args: { language?: TransferLanguage } = {}): ToolResult {
-  return { text: howToTransfer(args.language ?? "all") };
+  return { text: capResponse(howToTransfer(args.language ?? "all")) };
 }
 
 // ---------------------------------------------------------------------------
@@ -166,9 +172,13 @@ export const TOOL_DEFINITIONS = {
   search_docs: {
     title: "Search Soda Labs docs",
     description:
-      "Search a bundled snapshot of the Soda Labs Bubble documentation (docs.sodalabs.xyz). Returns matching sections with page title, source URL, section heading, relevance score and a short excerpt. Works offline.",
+      "Search a bundled snapshot of the Soda Labs Bubble documentation (docs.sodalabs.xyz). Returns matching sections with page title, source URL, section heading, relevance score and a short excerpt, each labeled as an excerpt from the docs snapshot. Works offline.",
     inputSchema: {
-      query: z.string().min(1).describe("Search terms, for example \"ERC-7984 wrap\", \"GCACL\" or \"prepareIT256\"."),
+      query: z
+        .string()
+        .min(1)
+        .max(MAX_QUERY_LENGTH)
+        .describe("Search terms (up to 200 characters), for example \"ERC-7984 wrap\", \"GCACL\" or \"prepareIT256\"."),
       limit: z.number().int().min(1).max(15).optional().default(5).describe("Maximum number of results (1-15, default 5)."),
     },
   },
@@ -185,7 +195,7 @@ export const TOOL_DEFINITIONS = {
     description:
       "Get the Bubble host contracts (GCHandler, GCACL, GCVerifier), HTTP proxy and ERC-7984 factory and implementation addresses for a chain, extracted from the official docs. Accepts a chain name, alias (eth, arb, matic, avax, celo, xdc, robinhood, sepolia, arbitrum-sepolia) or chain ID. Omit chain to get every supported chain.",
     inputSchema: {
-      chain: z.string().optional().describe("Chain name, alias or chain ID, for example \"arbitrum\", \"42161\" or \"sepolia\". Omit for all chains."),
+      chain: chainSchema().optional().describe("Chain name, alias or chain ID, for example \"arbitrum\", \"42161\" or \"sepolia\". Omit for all chains."),
     },
   },
   list_confidential_tokens: {
@@ -193,7 +203,7 @@ export const TOOL_DEFINITIONS = {
     description:
       "List the deployed Soda ERC-7984 confidential tokens: underlying symbol, token (wrapper) address, token forwarder, note pool, pool forwarder and underlying ERC-20 address, plus factory and implementation addresses. Mainnets by default.",
     inputSchema: {
-      chain: z.string().optional().describe("Chain name, alias or chain ID. A testnet named here is returned even when include_testnets is false."),
+      chain: chainSchema().optional().describe("Chain name, alias or chain ID. A testnet named here is returned even when include_testnets is false."),
       include_testnets: z.boolean().optional().default(false).describe("Include testnet tokens when no chain is given (default false)."),
     },
   },
@@ -207,13 +217,13 @@ export const TOOL_DEFINITIONS = {
         .optional()
         .default("all")
         .describe("Which flow to explain (default all)."),
-      chain: z.string().optional().describe("Optional chain name, alias or chain ID to include that chain's token addresses."),
+      chain: chainSchema().optional().describe("Optional chain name, alias or chain ID to include that chain's token addresses."),
     },
   },
   how_to_transfer: {
     title: "How to make confidential ERC-7984 transfers",
     description:
-      "Step-by-step guide for confidential ERC-7984 transfers on Soda Bubble: onboarding through the Bubble HTTP API to get the user's standard AES key, encrypting amounts with prepareIT256 / prepare_IT_256, calling confidentialTransfer, and reading balances. ERC-7984 hides amounts and balances; sender and recipient stay visible.",
+      "Step-by-step guide for confidential ERC-7984 transfers on Soda Bubble: onboarding through the Bubble HTTP API to get the user's standard AES key, encrypting amounts with prepareIT256(plaintext, userAesKey, userAddress) / prepare_IT_256(plaintext, user_aes_key, sender) from soda-bubble-sdk, calling confidentialTransfer, and reading balances. ERC-7984 hides amounts and balances; sender and recipient stay visible.",
     inputSchema: {
       language: z
         .enum(["typescript", "python", "solidity", "all"])

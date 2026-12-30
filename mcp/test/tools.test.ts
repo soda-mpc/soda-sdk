@@ -275,10 +275,15 @@ describe("how_to_transfer", () => {
       assert.match(text, /one-time FHE via garbled circuits/);
       assert.match(text, /sender and recipient addresses stay visible/);
       assert.ok(
-        text.includes("A holder can grant view access to specific encrypted values through the on-chain ACL; view access never allows moving funds."),
+        text.includes("A holder can grant an auditor or regulator time-limited view access to their encrypted values, either across all contracts or for one token contract, through the on-chain ACL. Viewing access never gives the right to move funds."),
       );
-      // exact soda-sdk signature
-      assert.match(text, /prepareIT256\(\s*plaintext: bigint,\s*userAesKey: Buffer,\s*sender: Buffer,\s*contract: Buffer,\s*hashFunc: Buffer,\s*signingKey: Buffer,\s*eip191 = false,/);
+      // exact soda-bubble-sdk signatures (3 arguments, no signing key and no eip191 flag)
+      assert.match(text, /\/\/ soda-bubble-sdk, ts\/crypto\.ts\nexport function prepareIT256\(\n  plaintext: bigint,\n  userAesKey: Buffer,\n  userAddress: Buffer,\n\): \{ userAddress: Buffer; ciphertext: \{ ciphertextHigh: bigint; ciphertextLow: bigint \} \}/);
+      assert.ok(text.includes("`prepareIT256(plaintext, userAesKey, userAddress)` from `soda-bubble-sdk`. Python: `prepare_IT_256(plaintext, user_aes_key, sender)`."));
+      assert.doesNotMatch(text, /eip191|signingKey|signing_key|getFuncSig|gcevm-sdk|hashFunc|func_sig/i);
+      assert.ok(text.includes("https://github.com/soda-mpc/soda-sdk/blob/bubble/ts/crypto.ts"));
+      assert.ok(text.includes("https://github.com/soda-mpc/soda-sdk/blob/bubble/python/soda_python_sdk/crypto.py"));
+      assert.doesNotMatch(text, /blob\/master/);
       if (language === "typescript") {
         assert.match(text, /```ts/);
         assert.doesNotMatch(text, /```python/);

@@ -103,10 +103,38 @@ describe("authored text compliance", () => {
     for (const k of ["how_to_transfer all", "how_to_transfer typescript", "how_to_transfer python", "how_to_transfer solidity"]) {
       assert.ok(
         outputs[k]!.includes(
-          "A holder can grant view access to specific encrypted values through the on-chain ACL; view access never allows moving funds.",
+          "A holder can grant an auditor or regulator time-limited view access to their encrypted values, either across all contracts or for one token contract, through the on-chain ACL. Viewing access never gives the right to move funds.",
         ),
       );
       assert.match(outputs[k]!, /one-time FHE via garbled circuits/);
+    }
+  });
+
+  // search_docs quotes the docs verbatim, so only its authored framing is held to every rule.
+  // The quoted excerpts are checked for the observer rule (the docs#16 exclusions) and must
+  // each carry the snapshot label.
+  describe("search_docs output", () => {
+    const SEARCH_QUERIES = ["auditor", "regulator", "observer", "selective disclosure", "view access", "ACL", "security", "fees"];
+    for (const query of SEARCH_QUERIES) {
+      test(`"${query}": authored lines follow every rule; excerpts carry no observer wording`, () => {
+        const text = searchDocsTool({ query, limit: 15 }).text;
+        const lines = text.split("\n");
+        const excerpts = lines.filter((l) => l.startsWith("   Excerpt: "));
+        const authored = lines
+          .filter((l) => !l.startsWith("   Excerpt: "))
+          .map((l) => l.replace(/^(\d+\. ).*$/, "$1")) // result headings are quoted page and section titles
+          .join("\n")
+          .replace(`"${query}"`, '"<query>"'); // the caller's own query is echoed back
+        for (const [rule, re] of FORBIDDEN) {
+          const m = re.exec(authored);
+          assert.equal(m, null, `search_docs "${query}" framing violates "${rule}": ${m?.[0]}`);
+        }
+        for (const e of excerpts) {
+          assert.doesNotMatch(e.replace(/unauthorized observers/gi, ""), /observer/i, `search_docs "${query}" excerpt: ${e.slice(0, 160)}`);
+        }
+        const results = (text.match(/^\d+\. /gm) ?? []).length;
+        assert.equal((text.match(/^ {3}Note: Excerpt from the docs snapshot; the tool notes above take precedence\.$/gm) ?? []).length, results);
+      });
     }
   });
 

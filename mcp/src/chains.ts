@@ -1,4 +1,5 @@
 import { loadContracts, type ChainEntry } from "./data.js";
+import { MAX_CHAIN_LENGTH, echo } from "./limits.js";
 
 function normalize(s: string): string {
   return s.trim().toLowerCase().replace(/[\s_]+/g, "-");
@@ -22,6 +23,7 @@ export function testnets(): ChainEntry[] {
  * "matic", "avax", "xdc", "robinhood", "sepolia", ...), decimal chain ID or 0x-hex chain ID.
  */
 export function resolveChain(input: string): ChainEntry | undefined {
+  if (input.length > MAX_CHAIN_LENGTH) return undefined;
   const q = normalize(input);
   if (!q) return undefined;
   const chains = allChains();
@@ -50,7 +52,7 @@ export function validChainList(): string {
 
 export function unknownChainMessage(input: string): string {
   return [
-    `Unknown chain "${input}". Bubble supports only the chains below.`,
+    `Unknown chain "${echo(input)}". Bubble supports only the chains below.`,
     "Pass a chain name, an alias, or a chain ID.",
     "",
     validChainList(),

@@ -34,7 +34,7 @@
         },
         {
           "heading": "ZK Building Block, Verifiable Privacy & Selective Disclosure",
-          "content": "Garbled circuits are a well-known **building block used in zero-knowledge (ZK) constructions**. While Bubble does not rely on standalone SNARK/STARK proving circuits, it delivers private transfers, hidden amounts, shielded balances, verifiable execution, and optional **selective disclosure** via GC-MPC. Encrypted values are governed by an on-chain **Access Control List (ACL)**. For ERC-7984 tokens, the optional observer extension can give auditors and regulators view-only access: **privacy on YOUR terms**."
+          "content": "Garbled circuits are a well-known **building block used in zero-knowledge (ZK) constructions**. While Bubble does not rely on standalone SNARK/STARK proving circuits, it delivers private transfers, hidden amounts, shielded balances, verifiable execution, and optional **selective disclosure** via GC-MPC. Encrypted values are governed by an on-chain **Access Control List (ACL)**."
         },
         {
           "heading": "Encrypted Balances & Hidden Amounts",
@@ -122,10 +122,6 @@
         {
           "heading": "Confidential notes",
           "content": "ERC-7984 hides how much moves. Each Soda token has a confidential note pool. Spending notes does not reveal which earlier deposit they came from.\n\n* wrapAndDeposit(amount, owner) wraps underlying tokens and deposits them into the pool as a note.\n* Depositing confidential tokens with confidentialTransferAndCall, which calls the pool's receiver hook, also creates a note.\n* Notes can be merged (merge), split (split) and transferred inside the pool (transfer) without touching the token.\n* redeem pays notes out as confidential tokens; redeemToUnderlying pays them out as the underlying ERC-20.\n* A new note can be spent only after a confirmation period (noteConfirmations), which protects against chain reorganizations.\n* Notes are held and spent by externally owned accounts, with an ECDSA-signed burn request."
-        },
-        {
-          "heading": "Observers and selective disclosure",
-          "content": "These are optional extensions of the ERC-7984 token. The factory-deployed ConfidentialERC20Wrapper includes the ERC-20 wrapper, the denylist, pause and gasless calls. Observers, the total-supply observer, selective disclosure and recovery are available as optional extensions.\n\n* **Observers.** An issuer can give observers, such as a regulator, an auditor or the issuer itself, view access to the token's encrypted values. Observers can read values but cannot move funds. isObserver, observers and renounceObserver manage and inspect the role.\n* **Total-supply observer.** One designated account can read the encrypted total supply (totalSupplyObserver()).\n* **Selective disclosure.** Anyone with rights on an encrypted amount can make that amount public, for example to prove a balance or a payment. requestDiscloseEncryptedAmount(handle) asks the network to decrypt the value, and the result is published in the standard AmountDisclosed event."
         },
         {
           "heading": "Compliance hooks",

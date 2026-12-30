@@ -10,11 +10,18 @@
   },
   "main": "./dist/index.js",
   "files": [
-    "dist/",
-    "data/",
+    "dist/index.js",
+    "dist/src/",
+    "!dist/test/",
+    "!**/*.test.js",
+    "data/docs-index.json",
+    "data/contracts.json",
     "README.md",
     "server.json"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=18"
   },
@@ -27,13 +34,14 @@
   "keywords": ["mcp", "model-context-protocol", "soda-labs", "bubble", "erc-7984", "confidential-tokens", "mpc"],
   "scripts": {
     "build": "tsc && chmod +x dist/index.js",
+    "prepack": "npm run build",
     "build:index": "node scripts/build-docs-index.mjs",
     "test": "npm run build && node --test dist/test/*.test.js",
     "smoke": "npm run build && node scripts/smoke-stdio.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "zod": "^4.6.7"
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^18.19.0",

@@ -6,6 +6,8 @@
 //   data/contracts.json   - host contracts and ERC-7984 tables, extracted verbatim
 //
 // The MCP server itself never touches the network: it only reads these two files.
+// Passages listed in EXCLUSIONS are left out of docs-index.json (never rewritten).
+// When fetching, only https://docs.sodalabs.xyz is contacted (see fetchDocsText).
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -38,27 +40,95 @@ const EXPECTED_CHAINS = [
 // CLI
 
 function parseArgs(argv) {
-  const args = { file: null, out: null };
+  const args = { file: null, out: null, generatedAt: null };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--file") args.file = argv[++i];
     else if (argv[i].startsWith("--file=")) args.file = argv[i].slice("--file=".length);
     else if (argv[i] === "--out") args.out = argv[++i];
+    else if (argv[i] === "--generated-at") args.generatedAt = argv[++i];
     else if (argv[i] === "--help" || argv[i] === "-h") {
-      console.log("Usage: node scripts/build-docs-index.mjs [--file <path/to/llms-full.txt>] [--out <data dir>]");
+      console.log("Usage: node scripts/build-docs-index.mjs [--file <path/to/llms-full.txt>] [--out <data dir>] [--generated-at <ISO timestamp>]");
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${argv[i]}`);
     }
   }
   if (args.file === undefined || args.file === "") throw new Error("--file requires a path");
+  if (args.generatedAt !== null && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(args.generatedAt ?? "")) {
+    throw new Error("--generated-at requires an ISO timestamp such as 2026-12-30T22:54:44.495Z");
+  }
   return args;
 }
 
 async function loadSource(file) {
   if (file) return readFile(file, "utf8");
-  const res = await fetch(SOURCE_URL);
-  if (!res.ok) throw new Error(`Fetching ${SOURCE_URL} failed: HTTP ${res.status}`);
-  return res.text();
+  return fetchDocsText(SOURCE_URL);
+}
+
+// ---------------------------------------------------------------------------
+// Network access (build time only)
+//
+// Only https://docs.sodalabs.xyz may be contacted. Redirects are handled manually so every
+// hop is checked before it is requested: a redirect to any other origin (another host, http,
+// a non-default port, or a URL with credentials) fails the build without being fetched.
+
+export const ALLOWED_ORIGIN = DOCS_BASE;
+export const MAX_REDIRECTS = 5;
+
+function describeUrl(value) {
+  const s = JSON.stringify(String(value));
+  return s.length > 200 ? `${s.slice(0, 197)}...` : s;
+}
+
+/** Return the parsed URL if it is on https://docs.sodalabs.xyz, otherwise throw. */
+export function assertDocsUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`Refusing invalid URL ${describeUrl(value)}`);
+  }
+  if (url.origin !== ALLOWED_ORIGIN || url.protocol !== "https:" || url.username || url.password) {
+    throw new Error(`Refusing URL ${describeUrl(value)}: only ${ALLOWED_ORIGIN} is allowed`);
+  }
+  return url;
+}
+
+/**
+ * Fetch a docs URL as text with redirect: "manual", following at most MAX_REDIRECTS hops and
+ * only when each hop stays on https://docs.sodalabs.xyz. `fetchImpl` is injectable for tests.
+ */
+export async function fetchDocsText(startUrl, { fetchImpl = globalThis.fetch, maxRedirects = MAX_REDIRECTS } = {}) {
+  let current = assertDocsUrl(startUrl).href;
+  for (let hops = 0; ; hops++) {
+    const res = await fetchImpl(current, { redirect: "manual" });
+    if (res.type === "opaqueredirect") {
+      throw new Error(`Fetching ${describeUrl(current)} returned an opaque redirect that cannot be checked`);
+    }
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      await res.body?.cancel().catch(() => {});
+      if (!location) throw new Error(`Fetching ${describeUrl(current)} returned HTTP ${res.status} without a Location header`);
+      if (hops >= maxRedirects) throw new Error(`Too many redirects (more than ${maxRedirects}) starting at ${describeUrl(startUrl)}`);
+      let next;
+      try {
+        next = new URL(location, current).href;
+      } catch {
+        throw new Error(`Refusing redirect from ${describeUrl(current)} to invalid location ${describeUrl(location)}`);
+      }
+      try {
+        assertDocsUrl(next);
+      } catch {
+        throw new Error(`Refusing redirect from ${describeUrl(current)} to ${describeUrl(next)}: only ${ALLOWED_ORIGIN} is allowed`);
+      }
+      current = next;
+      continue;
+    }
+    // Defense in depth: if a fetch implementation followed a redirect anyway, reject an off-host final URL.
+    if (res.url) assertDocsUrl(res.url);
+    if (!res.ok) throw new Error(`Fetching ${describeUrl(current)} failed: HTTP ${res.status}`);
+    return res.text();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -176,13 +246,88 @@ export function splitSections(title, lines) {
     .filter((s) => s.content.length > 0);
 }
 
-export function buildDocsIndex(text, generatedAt) {
-  const pages = splitPages(text).map((p) => ({
+// ---------------------------------------------------------------------------
+// Exclusions
+//
+// Passages that must not be served by search_docs until the docs are updated (docs#16: the
+// deployed ConfidentialERC20Wrapper has no observer or disclosure extension). A listed section
+// is dropped whole; a listed sentence is removed verbatim from its section and the rest of the
+// section is kept unchanged. Quoted text is never edited. An entry that no longer matches is
+// reported and skipped, and the final check below fails the build if observer wording remains.
+
+export const EXCLUSIONS = {
+  sections: [{ page: "ERC-7984 confidential tokens", heading: "Observers and selective disclosure" }],
+  sentences: [
+    {
+      page: "Glossary & Concepts",
+      heading: "ZK Building Block, Verifiable Privacy & Selective Disclosure",
+      sentence:
+        "For ERC-7984 tokens, the optional observer extension can give auditors and regulators view-only access: **privacy on YOUR terms**.",
+    },
+  ],
+};
+
+/** Observer wording that must not appear anywhere in the built index. */
+export const EXCLUDED_TEXT_RE = /observer extension|observers and selective disclosure|give observers|isObserver|totalSupplyObserver/i;
+
+/**
+ * Apply EXCLUSIONS to built pages. Returns { pages, applied, missing } without mutating the input.
+ * `applied` and `missing` are human-readable descriptions of each entry.
+ */
+export function applyExclusions(pages, exclusions = EXCLUSIONS) {
+  const applied = [];
+  const missing = [];
+  const out = pages.map((p) => ({ ...p, sections: p.sections.map((s) => ({ ...s })) }));
+
+  for (const ex of exclusions.sections) {
+    const label = `section "${ex.page} > ${ex.heading}"`;
+    const page = out.find((p) => p.title === ex.page);
+    const before = page ? page.sections.length : 0;
+    if (page) page.sections = page.sections.filter((s) => s.heading !== ex.heading);
+    (page && page.sections.length < before ? applied : missing).push(label);
+  }
+
+  for (const ex of exclusions.sentences) {
+    const label = `sentence in "${ex.page} > ${ex.heading}"`;
+    const section = out.find((p) => p.title === ex.page)?.sections.find((s) => s.heading === ex.heading);
+    if (!section || !section.content.includes(ex.sentence)) {
+      missing.push(label);
+      continue;
+    }
+    section.content = section.content
+      .split(` ${ex.sentence}`).join("")
+      .split(ex.sentence).join("")
+      .trim();
+    if (section.content.length === 0) {
+      const page = out.find((p) => p.title === ex.page);
+      page.sections = page.sections.filter((s) => s !== section);
+    }
+    applied.push(label);
+  }
+
+  return { pages: out, applied, missing };
+}
+
+/** Throw if any section still carries excluded wording. */
+export function assertNoExcludedText(pages) {
+  for (const p of pages) {
+    for (const s of p.sections) {
+      const m = EXCLUDED_TEXT_RE.exec(`${s.heading}\n${s.content}`);
+      if (m) throw new Error(`Excluded wording "${m[0]}" still present in "${p.title} > ${s.heading}": update EXCLUSIONS`);
+    }
+  }
+}
+
+export function buildDocsIndex(text, generatedAt, { exclusions = EXCLUSIONS, report } = {}) {
+  const built = splitPages(text).map((p) => ({
     title: cleanHeading(p.title),
     url: p.url,
     sections: splitSections(cleanHeading(p.title), p.lines),
   }));
-  if (pages.length === 0) throw new Error("No H1 pages found in llms-full.txt");
+  if (built.length === 0) throw new Error("No H1 pages found in llms-full.txt");
+  const { pages, applied, missing } = applyExclusions(built, exclusions);
+  assertNoExcludedText(pages);
+  if (report) report({ applied, missing });
   return { generatedAt, sourceUrl: SOURCE_URL, pages };
 }
 
@@ -396,9 +541,10 @@ async function main() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const outDir = args.out ? path.resolve(args.out) : path.resolve(here, "..", "data");
   const text = await loadSource(args.file);
-  const generatedAt = new Date().toISOString();
+  const generatedAt = args.generatedAt ?? new Date().toISOString();
 
-  const docsIndex = buildDocsIndex(text, generatedAt);
+  let exclusionReport = { applied: [], missing: [] };
+  const docsIndex = buildDocsIndex(text, generatedAt, { report: (r) => (exclusionReport = r) });
   const contracts = buildContracts(text, generatedAt);
 
   await mkdir(outDir, { recursive: true });
@@ -410,6 +556,8 @@ async function main() {
   console.log(`Source: ${args.file ? path.resolve(args.file) : SOURCE_URL}`);
   console.log(`docs-index.json: ${docsIndex.pages.length} pages, ${sectionCount} sections`);
   console.log(`contracts.json: ${contracts.chains.length} chains, ${tokenCount} ERC-7984 tokens`);
+  for (const e of exclusionReport.applied) console.log(`  excluded ${e}`);
+  for (const e of exclusionReport.missing) console.log(`  exclusion not found (already removed from the docs?): ${e}`);
   for (const c of contracts.chains) {
     console.log(`  ${c.environment.padEnd(7)} ${String(c.chainId).padEnd(9)} ${c.name.padEnd(18)} tokens: ${c.erc7984.tokens.map((t) => t.symbol).join(", ")}`);
   }
