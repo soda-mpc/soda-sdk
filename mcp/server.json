@@ -1,0 +1,24 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.soda-mpc/soda-mcp",
+  "title": "Soda Labs MCP Server",
+  "description": "Read-only Soda Labs Bubble docs, chains, ERC-7984 confidential tokens, addresses and guides.",
+  "version": "0.1.0",
+  "websiteUrl": "https://docs.sodalabs.xyz",
+  "repository": {
+    "url": "https://github.com/soda-mpc/soda-sdk",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@sodalabs/mcp-server",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
