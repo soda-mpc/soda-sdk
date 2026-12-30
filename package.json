@@ -62,15 +62,16 @@
     "private-stablecoins",
     "encrypted-balances",
     "selective-disclosure",
-    "fhe-alternative",
-    "zk-alternative",
     "evm-privacy",
     "aes",
     "rsa",
     "ecdsa",
     "sdk",
     "ethereum",
-    "arbitrum"
+    "arbitrum",
+    "one-time-fhe",
+    "fhe",
+    "zk"
   ],
   "homepage": "https://docs.sodalabs.xyz"
 }

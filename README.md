@@ -4,7 +4,7 @@
 
 Official client SDK (JavaScript/TypeScript, Python, and Go) for **Bubble** by **Soda Labs** — programmable privacy infrastructure for confidential blockchain payments, private on-chain transactions, encrypted smart contracts, and **ERC-7984** confidential tokens.
 
-Bubble lets Solidity smart contracts **compute on encrypted data** with **encrypted balances**, **hidden amounts**, **verifiable privacy**, and programmable **selective disclosure** for auditors and regulators. Teams evaluating **FHE** (encrypted smart contracts and confidential computation) or **ZK** (private transfers and hidden amounts) use Bubble to achieve those outcomes in production via **garbled-circuit multi-party computation (GC-MPC)** over standard **AES (FIPS 197)** and **SHA-256** — achieving 500 cTPS sustained (750 peak) at $0.14 per million confidential transfers.
+Bubble lets Solidity smart contracts **compute on encrypted data** with **encrypted balances**, **hidden amounts**, **verifiable privacy**, and programmable **selective disclosure** for auditors and regulators. Powered by **garbled-circuit multi-party computation (GC-MPC)** over standard **AES (FIPS 197)** and **SHA-256** — a **truly one-time FHE** solution and a **building block of zero-knowledge (ZK) constructions** — Bubble achieves 500 cTPS sustained (750 peak) at $0.14 per million confidential transfers without reusable lattice-FHE overhead or standalone ZK proving circuits.
 
 - **Live on 7 EVM mainnets:** Ethereum, Arbitrum One, Polygon, Avalanche C-Chain, Celo, Robinhood Chain, and XDC Network
 - **ERC-7984 confidential tokens:** 1:1 confidential wrapping for USDC, USDT, WETH, WBTC, USDG, and cbBTC
