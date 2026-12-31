@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "Client-side AES and RSA encryption, ECDSA signing, and InputText preparation for Soda Labs Bubble.",
+  "description": "Client-side AES and RSA encryption, ECDSA signing, and signed gcEVM InputText preparation for Soda Labs.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -58,5 +58,5 @@
     "blockchain",
     "soda-labs"
   ],
-  "homepage": "https://docs.sodalabs.xyz"
+  "homepage": "https://github.com/soda-mpc/soda-sdk#readme"
 }
