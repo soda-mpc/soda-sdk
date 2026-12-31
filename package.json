@@ -47,9 +47,7 @@
   "license": "MIT",
   "keywords": [
     "sodalabs",
-    "mpc",
     "gcEVM",
-    "garbled-circuits",
     "sdk",
     "aes",
     "rsa",
