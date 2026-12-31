@@ -244,6 +244,15 @@ describe("how_to_wrap", () => {
     });
   }
 
+  test("Solidity example restricts wrapping to the owner, fixes the wrapper and resets the approval", () => {
+    const text = howToWrapTool({ method: "approve_and_wrap" }).text;
+    const sol = text.slice(text.indexOf("contract WrapExample"));
+    assert.match(sol, /IConfidentialERC20Wrapper public immutable wrapper;/);
+    assert.match(sol, /function wrapFor\(address to, uint256 amount\) external \{\n\s+require\(msg\.sender == owner, "not owner"\);/);
+    assert.match(sol, /wrapper\.wrap\(to, amount\);\n\s+token\.forceApprove\(address\(wrapper\), 0\);/);
+    assert.doesNotMatch(text, /function wrapFor\(IConfidentialERC20Wrapper/);
+  });
+
   test("includes chain-specific addresses", () => {
     const text = howToWrapTool({ method: "all", chain: "arbitrum" }).text;
     assert.match(text, /Arbitrum One \(chain ID 42161/);
@@ -296,6 +305,10 @@ describe("how_to_transfer", () => {
       if (language === "solidity") {
         assert.match(text, /```solidity/);
         assert.doesNotMatch(text, /```python/);
+        // The handle-forwarding example is owner-only and uses a fixed token.
+        assert.match(text, /IERC7984 public immutable token;/);
+        assert.match(text, /function pay\(address to, bytes32 handle\) external \{\n\s+require\(msg\.sender == owner, "not owner"\);\n\s+token\.confidentialTransfer\(to, handle\);/);
+        assert.doesNotMatch(text, /function pay\(IERC7984/);
       }
       if (language === "all") {
         assert.match(text, /```python/);

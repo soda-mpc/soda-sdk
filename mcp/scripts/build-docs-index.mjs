@@ -251,13 +251,18 @@ export function splitSections(title, lines) {
 //
 // Passages that must not be served by search_docs until the docs are updated (docs#16: the
 // deployed ConfidentialERC20Wrapper has no observer or disclosure extension), plus the Welcome-page
-// sentence about optional disclosure extensions. A listed section
+// sentence about optional disclosure extensions, and the RSA page's onboarding example, which
+// reconstructs the AES key without verifying mpc_signatures (the "Onboard a user" page shows the
+// verified flow). A listed section
 // is dropped whole; a listed sentence is removed verbatim from its section and the rest of the
 // section is kept unchanged. Quoted text is never edited. An entry that no longer matches is
 // reported and skipped, and the final check below fails the build if observer wording remains.
 
 export const EXCLUSIONS = {
-  sections: [{ page: "ERC-7984 confidential tokens", heading: "Observers and selective disclosure" }],
+  sections: [
+    { page: "ERC-7984 confidential tokens", heading: "Observers and selective disclosure" },
+    { page: "RSA encryption scheme", heading: "Example usage - Onboard user" },
+  ],
   sentences: [
     {
       page: "Glossary & Concepts",

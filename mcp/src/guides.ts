@@ -94,10 +94,22 @@ interface IConfidentialERC20Wrapper {
 contract WrapExample {
     using SafeERC20 for IERC20;
 
-    function wrapFor(IConfidentialERC20Wrapper wrapper, address to, uint256 amount) external {
-        IERC20 token = IERC20(wrapper.underlying());
+    address public immutable owner;
+    IConfidentialERC20Wrapper public immutable wrapper;
+    IERC20 public immutable token;
+
+    constructor(IConfidentialERC20Wrapper wrapper_) {
+        owner = msg.sender;
+        wrapper = wrapper_;
+        token = IERC20(wrapper_.underlying());
+    }
+
+    // Only the owner may wrap this contract's tokens, and only through the wrapper fixed at deployment.
+    function wrapFor(address to, uint256 amount) external {
+        require(msg.sender == owner, "not owner");
         token.forceApprove(address(wrapper), amount);
         wrapper.wrap(to, amount);
+        token.forceApprove(address(wrapper), 0);
     }
 }
 `,
@@ -440,9 +452,19 @@ interface IERC7984 {
 // Off-chain form:  amount = the handle Bubble returned for the calling account and this token, data = abi.encode(bytes[]) with the evaluators' signatures.
 //
 // A contract that holds rights on a handle (for example a handle it received) can pass it
-// with the two-argument overload and empty data:
+// with the two-argument overload and empty data. A function that forwards such a handle must
+// check its caller: the contract's balance handle is public, so otherwise anyone could move the balance.
 contract Payer {
-    function pay(IERC7984 token, address to, bytes32 handle) external {
+    address public immutable owner;
+    IERC7984 public immutable token;
+
+    constructor(IERC7984 token_) {
+        owner = msg.sender;
+        token = token_;
+    }
+
+    function pay(address to, bytes32 handle) external {
+        require(msg.sender == owner, "not owner");
         token.confidentialTransfer(to, handle);
     }
 }

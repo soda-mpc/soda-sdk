@@ -1,5 +1,6 @@
 // The bundled docs snapshot leaves out the ERC-7984 observer section and the glossary observer
-// sentence until docs#16 lands, plus the Welcome-page extensions sentence, and every search result carries the snapshot label.
+// sentence until docs#16 lands, plus the Welcome-page extensions sentence and the RSA page's unverified
+// onboarding example, and every search result carries the snapshot label.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -41,7 +42,11 @@ const GLOSSARY_SENTENCE =
 const WELCOME_PAGE = "Welcome";
 const WELCOME_SENTENCE = "Optional extensions support selective disclosure and view-only access for auditors and regulators.";
 
-const OBSERVER_WORDING = /observer extension|give observers|isObserver|totalSupplyObserver|Observers can read/i;
+const RSA_PAGE = "RSA encryption scheme";
+const ECDSA_PAGE = "ECDSA Signature";
+const ONBOARD_EXAMPLE = "Example usage - Onboard user";
+
+const OBSERVER_WORDING =/observer extension|give observers|isObserver|totalSupplyObserver|Observers can read/i;
 const QUERIES = ["auditor", "regulator", "observer", "observers", "selective disclosure", "view access", "isObserver", "privacy on your terms"];
 
 describe("bundled docs index exclusions", () => {
@@ -76,6 +81,24 @@ describe("bundled docs index exclusions", () => {
     );
     for (const p of index.pages) {
       for (const x of p.sections) assert.ok(!x.content.includes(WELCOME_SENTENCE), `${p.title} > ${x.heading}`);
+    }
+  });
+
+  test("the RSA page's unverified onboarding example is not in the index, and the verified examples are", () => {
+    const rsa = page(RSA_PAGE);
+    assert.ok(rsa, "RSA page missing");
+    assert.deepEqual(rsa.sections.map((s) => s.heading), [RSA_PAGE]);
+    const ecdsa = page(ECDSA_PAGE).sections.find((s) => s.heading === ONBOARD_EXAMPLE)!;
+    assert.ok(ecdsa, "verified ECDSA onboarding example missing");
+    assert.match(ecdsa.content, /verify_signatures\(response\.rsa_ciphertexts/);
+    assert.ok(page("Onboard a user").sections.some((s) => s.heading === "Example script" && s.content.includes("verify_signatures(")));
+    // Every example that reconstructs the AES key from the shares also verifies the signatures.
+    for (const p of index.pages) {
+      for (const s of p.sections) {
+        if (/user_aes_key = bytes\(a \^ b|recover_user_key\(private_key_bytes, ciphertext|reconstructUserKey\(privateKey,/.test(s.content)) {
+          assert.match(s.content, /verify_signatures\(|verifySignatures\(/, `${p.title} > ${s.heading}`);
+        }
+      }
     }
   });
 
@@ -155,9 +178,23 @@ describe("build-docs-index exclusions (fixture)", () => {
     "",
     "Gasless text stays.",
     "",
+    "# RSA encryption scheme (https://docs.sodalabs.xyz/user-interface/user-sdk/rsa-encryption-scheme)",
+    "",
+    "RSA functions stay.",
+    "",
+    `## ${ONBOARD_EXAMPLE}`,
+    "",
+    "Unverified onboarding example.",
+    "",
+    "# ECDSA Signature (https://docs.sodalabs.xyz/user-interface/user-sdk/ecdsa-signature)",
+    "",
+    `## ${ONBOARD_EXAMPLE}`,
+    "",
+    "Verified onboarding example stays.",
+    "",
   ].join("\n");
 
-  test("buildDocsIndex drops the section and both sentences and reports all three", async () => {
+  test("buildDocsIndex drops both sections and both sentences and reports all four", async () => {
     const { buildDocsIndex } = await loadScript();
     let report: { applied: string[]; missing: string[] } | undefined;
     const built = buildDocsIndex(FIXTURE, "2026-01-01T00:00:00.000Z", { report: (r) => (report = r) });
@@ -168,7 +205,11 @@ describe("build-docs-index exclusions (fixture)", () => {
     assert.equal(glossary.sections.find((s) => s.heading === "Other term")!.content, "Unrelated text stays.");
     const welcome = built.pages.find((p) => p.title === WELCOME_PAGE)!;
     assert.equal(welcome.sections.find((s) => s.heading === WELCOME_PAGE)!.content, "Bubble keeps amounts encrypted on public blockchains. Garbled circuits stay.");
-    assert.equal(report!.applied.length, 3);
+    const rsa = built.pages.find((p) => p.title === RSA_PAGE)!;
+    assert.deepEqual(rsa.sections.map((s) => [s.heading, s.content]), [[RSA_PAGE, "RSA functions stay."]]);
+    const ecdsa = built.pages.find((p) => p.title === ECDSA_PAGE)!;
+    assert.deepEqual(ecdsa.sections.map((s) => [s.heading, s.content]), [[ONBOARD_EXAMPLE, "Verified onboarding example stays."]]);
+    assert.equal(report!.applied.length, 4);
     assert.deepEqual(report!.missing, []);
     assert.equal(built.generatedAt, "2026-01-01T00:00:00.000Z");
   });
@@ -198,9 +239,12 @@ describe("build-docs-index exclusions (fixture)", () => {
     assert.deepEqual(r.pages.map((p) => [p.title, p.sections.length]), [[ERC_PAGE, 0], ["Empty page", 0]]);
   });
 
-  test("the configured exclusions are exactly the two docs#16 passages and the Welcome sentence", async () => {
+  test("the configured exclusions are exactly the two docs#16 passages, the Welcome sentence and the RSA onboarding example", async () => {
     const { EXCLUSIONS } = await loadScript();
-    assert.deepEqual(EXCLUSIONS.sections, [{ page: ERC_PAGE, heading: OBSERVER_SECTION }]);
+    assert.deepEqual(EXCLUSIONS.sections, [
+      { page: ERC_PAGE, heading: OBSERVER_SECTION },
+      { page: RSA_PAGE, heading: ONBOARD_EXAMPLE },
+    ]);
     assert.deepEqual(EXCLUSIONS.sentences, [
       { page: GLOSSARY_PAGE, heading: GLOSSARY_SECTION, sentence: GLOSSARY_SENTENCE },
       { page: WELCOME_PAGE, heading: WELCOME_PAGE, sentence: WELCOME_SENTENCE },
