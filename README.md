@@ -1,11 +1,16 @@
-# Soda-sdk
+# Soda Labs client SDK
 
-This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalties used for working with the gcEVM interfaces.
-The SDK provides all functionalities in three common widely used languages - Golang, Python and JavaScript.
+The npm package is `gcevm-sdk`. The GitHub repository is `soda-mpc/soda-sdk`.
+
+This SDK provides client-side AES and RSA encryption and ECDSA signing in Go, Python, and JavaScript/TypeScript, plus preparation of Bubble encrypted inputs (InputText) in Python and JavaScript/TypeScript; the Go code signs and verifies InputText. The npm package, built from the TypeScript sources, exports client crypto and input helpers, such as `encrypt`, `decrypt`, `generateAesKey`, `generateRSAKeyPair`, `encryptRSA`, `decryptRSA`, `generateECDSAPrivateKey`, `signIT` and `prepareIT`; Python exposes equivalents under its own names, such as `prepare_IT`. It does not include wrap, unwrap, token or ERC-7984 contract APIs.
+
+About Bubble: Bubble by Soda Labs supports confidential on-chain transfers, where amounts and balances are encrypted and account addresses and contract calls remain public. The ERC-7984 confidential token contracts are in [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens). Bubble uses garbled-circuit multi-party computation (GC-MPC) with standard AES.
+
+- **Docs:** [docs.sodalabs.xyz](https://docs.sodalabs.xyz) | **Website:** [sodalabs.xyz](https://www.sodalabs.xyz) | **ERC-7984 contracts:** [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens)
 
 ## Table of Contents
 
-- [Available functionalitioes](#available-functionalities)
+- [Available functionalities](#available-functionalities)
 - [Installation](#installation)
 - [Golang](#golang)
     - [Prerequisites](#prerequisites)
@@ -24,7 +29,7 @@ The SDK provides all functionalities in three common widely used languages - Gol
 
 ## Available functionalities
 
-The SDK support provide the following functionalities:
+The SDK provides the following functionalities:
 
 * AES encryption scheme:
 
