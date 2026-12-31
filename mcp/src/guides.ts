@@ -170,7 +170,7 @@ const UNWRAP = () =>
     "",
     "1. Call `unwrap(from, to, amount)` on the confidential token. It burns the confidential amount from `from` and requests payment of the underlying to `to`. The caller must be `from` or an operator of `from`.",
     "   - `amount` is a bytes32 handle the caller holds ACL rights on, for example the handle from `confidentialBalanceOf(from)` to unwrap the whole balance.",
-    "   - To unwrap a specific amount, use the overload `unwrap(from, to, amount, data)` with an encrypted input: `data = abi.encode(itUint256)` and `amount = keccak256(data)` (see how_to_transfer for building `itUint256`).",
+    "   - To unwrap a specific amount, use the overload `unwrap(from, to, amount, data)` with an encrypted input: `data = abi.encode(itUint256)` and `amount = keccak256(data)`, or, validated off-chain, `amount` = the handle Bubble returned for the calling account and this token and `data = abi.encode(bytes[])` with the evaluators' signatures (see how_to_transfer for building `itUint256`).",
     "   - The call returns an `unwrapRequestId` and emits `UnwrapRequested(receiver, unwrapRequestId, amount)`.",
     "2. The MPC network decrypts the burnt amount and calls back `finalizeUnwrap(requestId, outputs, signatures)`. The callback pays the decrypted amount of the underlying to `to`, or holds it safely if the payout cannot be made at that time (for example while paused or while an account is blocked).",
     "3. If the payout was held (event `UnwrapParked`), anyone can call `claimUnwrapped(unwrapRequestId)` later. Funds only go to the recipient recorded at unwrap time.",
@@ -304,8 +304,9 @@ const { ciphertext } = prepareIT256(
   Buffer.from(getBytes(signer.address)),          // sender
 );
 
-// Soda's ERC-7984 tokens accept: data = abi.encode(itUint256), amount = keccak256(data).
+// Soda's ERC-7984 tokens accept the on-chain form: data = abi.encode(itUint256), amount = keccak256(data).
 // The itUint256 owner (userAddress) must be the account that calls the token.
+// They also accept an amount validated off-chain: amount = the returned handle, data = abi.encode(bytes[]) with the evaluators' signatures.
 const data = AbiCoder.defaultAbiCoder().encode([IT_UINT256], [{
   userAddress: signer.address,
   ciphertext: { ciphertextHigh: ciphertext.ciphertextHigh, ciphertextLow: ciphertext.ciphertextLow },
@@ -434,8 +435,9 @@ interface IERC7984 {
 //   struct ctUint256 { ctUint128 ciphertextHigh; ctUint128 ciphertextLow; }
 //   struct itUint256 { address userAddress; ctUint256 ciphertext; }
 //
-// Encrypted input:  data = abi.encode(itUint256), amount = keccak256(data).
+// Encrypted input, on-chain form:  data = abi.encode(itUint256), amount = keccak256(data).
 // The itUint256 owner must be the account that calls the token.
+// Off-chain form:  amount = the handle Bubble returned for the calling account and this token, data = abi.encode(bytes[]) with the evaluators' signatures.
 //
 // A contract that holds rights on a handle (for example a handle it received) can pass it
 // with the two-argument overload and empty data:
@@ -479,7 +481,7 @@ export function howToTransfer(language: TransferLanguage = "all"): string {
     "## Step 3: call the token",
     "",
     "- `confidentialTransfer(to, amount, data)`, or `confidentialTransferFrom(from, to, amount, data)` for operators, or `confidentialTransferAndCall(to, amount, data, callData)` to notify a receiving contract.",
-    "- For an encrypted input: `data = abi.encode(itUint256)` and `amount = keccak256(data)`. The token rejects any other encoding.",
+    "- For an encrypted input, either: `data = abi.encode(itUint256)` and `amount = keccak256(data)` (by default, the itUint256 owner must be the calling account), or, validated off-chain, `amount` = the handle Bubble returned for the calling account and this token and `data = abi.encode(bytes[])` with the evaluators' signatures. The off-chain form lets a smart account such as a Safe spend confidential tokens.",
     "- A handle the caller already holds ACL rights on (such as a balance handle) can be passed with the overloads without `data`.",
     "",
     "## Step 4: read and decrypt balances",
