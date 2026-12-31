@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalities used for working with sodalabs blockchain.",
+  "description": "Client-side AES and RSA encryption, ECDSA signing, and InputText preparation for Soda Labs Bubble.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -49,12 +49,14 @@
     "sodalabs",
     "mpc",
     "gcEVM",
-    "garbled circuits",
+    "garbled-circuits",
     "sdk",
     "aes",
     "rsa",
     "ecdsa",
     "encryption",
-    "blockchain"
-  ]
+    "blockchain",
+    "soda-labs"
+  ],
+  "homepage": "https://docs.sodalabs.xyz"
 }
