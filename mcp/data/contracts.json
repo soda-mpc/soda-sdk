@@ -1,0 +1,616 @@
+{
+  "generatedAt": "2026-12-30T22:54:44.495Z",
+  "sourceUrl": "https://docs.sodalabs.xyz/llms-full.txt",
+  "sources": {
+    "contractAddresses": "https://docs.sodalabs.xyz/developer-guides/contract-addresses",
+    "erc7984": "https://docs.sodalabs.xyz/developer-guides/erc-7984-confidential-tokens"
+  },
+  "environments": {
+    "mainnet": {
+      "proxy": "https://proxy.bubble.sodalabs.xyz"
+    },
+    "testnet": {
+      "proxy": "https://proxy.testnet.bubble.sodalabs.xyz"
+    }
+  },
+  "chains": [
+    {
+      "key": "ethereum",
+      "name": "Ethereum",
+      "chainId": 1,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "eth",
+        "ethereum",
+        "mainnet",
+        "ethereum-mainnet",
+        "homestead"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Ethereum",
+        "erc7984": "Ethereum"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x3f5DA9d8B00CfeA0724606c55e6F664BBDE94b8E",
+        "tokenImplementation": "0x13958F16f78A39479Afa38f4aC185EAaF711BEd3",
+        "notePoolImplementation": "0xFB67c6e30D7a0b29cd55c2393F7896F7E02B9abe",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0x9F881413e0c37B5ED4a52d0A0AC8cd87c9bFcee9",
+            "tokenForwarder": "0xB456CA32772D45815B8Ad95F54130Ff0f4FD6d5d",
+            "notePool": "0xF4B123d162063b2E0901CBDDc375605cDB3230d5",
+            "poolForwarder": "0x7E34d0e5b22dDa35BB70f2014320D52C834237d6",
+            "underlying": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0x5aBA4B28C7cF1cAA225369f75370474201f03D31",
+            "tokenForwarder": "0x7F8ca268F8F500649Aa038A7a53A09FE9f6489CC",
+            "notePool": "0x9293510d49F841E8826AbBC7f50B8aE42dD6bd44",
+            "poolForwarder": "0x4CD98Ce14353D06Fada3e9ab832ceb7a764dA042",
+            "underlying": "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0x8CD3d0D41Df98ebAc6D17230688E22a89251790B",
+            "tokenForwarder": "0x9EDA84E6aF8dDa8d11EeB06812b47D0909b92e8f",
+            "notePool": "0xAB393696184fCcb00AC71A01E20CdE0B8462524A",
+            "poolForwarder": "0x0dd239821cA81E06Ad7Cc0622023d153Ea4d0b06",
+            "underlying": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0x3933C96a00418f34b70e1AF1ea334Db30b5bdA7c",
+            "tokenForwarder": "0xE71c1134D8B088889585b5717650018CD17A9faE",
+            "notePool": "0x7ad07F65e6a63037DB546f115D01Ef653f9aF220",
+            "poolForwarder": "0x6bEF128dCE4AAb6134340Ce3F28E7cD7f7564E48",
+            "underlying": "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599"
+          }
+        ]
+      }
+    },
+    {
+      "key": "arbitrum-one",
+      "name": "Arbitrum One",
+      "chainId": 42161,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "arb",
+        "arbitrum",
+        "arbitrum-one",
+        "arb1",
+        "arbitrum one"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Arbitrum",
+        "erc7984": "Arbitrum One"
+      },
+      "hostContracts": {
+        "GCHandler": "0xa2730c7F4a134AF53dEeEa817E94491f08332831",
+        "GCACL": "0xb245bfe0e8D4675cC16dd081B8b2A56Dd55332f1",
+        "GCVerifier": "0x6CaB774Fb862eC36F5793d1f20266ca7B52ad79A"
+      },
+      "erc7984": {
+        "factory": "0x535FeF7BB95a1B8fA1a88c8813799E5c63d8605b",
+        "tokenImplementation": "0xb005afb0Ad4a871c1ed09538f2785362AeE8a23E",
+        "notePoolImplementation": "0xDC143D4EF300E8d0063242421894C34572950d77",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0xFE8A4F5298b78270E82c604C480710B489C2B981",
+            "tokenForwarder": "0x01e4849072f77419550C3b8e9FCFA7F4b1e62BDE",
+            "notePool": "0x02FF9b335c2eBD01C1Dc36221A1ef7D9A8F24A69",
+            "poolForwarder": "0x9D769f29b8511e82281c8F271e6b49c2F7f2FBae",
+            "underlying": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0xc7a145e2Df011777f1764095d048E8d6b2829CBe",
+            "tokenForwarder": "0xA5B0a1a8b87cA0f4020Fe8D8998754E2Ae97B66e",
+            "notePool": "0x9241fD86B8aEe0b6043abDe912f05F712Bca5CAF",
+            "poolForwarder": "0xbDDCaC6031d2fd3cd41FDE99a1eaca1ad77f8F57",
+            "underlying": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0x526dB71b07725dBeFBD9B03679eE87d3CDE19dA3",
+            "tokenForwarder": "0x8C094CE3bA13277ebe987e44CDB98C991371e630",
+            "notePool": "0xA938d3731457e00b3926c7400Ab89e9C6B7Ab552",
+            "poolForwarder": "0x0b79Dd9637C2136e2D07fCE66532c067AC1d714b",
+            "underlying": "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0x4f74f4715Df9aB686fF28e46F74EFe843E3E97D7",
+            "tokenForwarder": "0x3CDe405af82DBD6C68AdB15415869544c154b10c",
+            "notePool": "0x562b663459bfE94F56EDf727A54bE65AeDc198BB",
+            "poolForwarder": "0x23040E04ED6E9D2116367Be530E113aE7926a33D",
+            "underlying": "0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f"
+          }
+        ]
+      }
+    },
+    {
+      "key": "polygon-pos",
+      "name": "Polygon PoS",
+      "chainId": 137,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "polygon",
+        "matic",
+        "pol",
+        "polygon-pos",
+        "polygon pos"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Polygon",
+        "erc7984": "Polygon PoS"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x8E162a7Eb0d10947dc464eF7D31a3416Df4bD361",
+        "tokenImplementation": "0x49A8bD2BdDAe59002682e5309D8f3143915F352E",
+        "notePoolImplementation": "0x1F184814F6De04faaf55Da2703e224B2ECC92c0f",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0xA858d85c7cA9E79C80D988Aa5a69Abb1502cA4d4",
+            "tokenForwarder": "0x341702F84227d1cB218367FccDC51E1D14670aa9",
+            "notePool": "0xe47C4D83231D2f2e56Ff63d275f0f2374D05fc57",
+            "poolForwarder": "0xB63Df4Ea30a91219676c16C30de4A5b9F4e45014",
+            "underlying": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0x70906b1F33d2D8aA07210f5CC1b8f560eA1c491c",
+            "tokenForwarder": "0x82368B82fbB2a61bC48AA5BC617b944E8B6786e8",
+            "notePool": "0xa14599782FaE99Ade4eA329b04Bdc5a74d2e2451",
+            "poolForwarder": "0x3b9c2C6Ee916EF54890941Cf71194FE939bf784e",
+            "underlying": "0xc2132D05D31c914a87C6611C10748AEb04B58e8F"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0x4C354929F0ACa4981f93CebeE9D904932F02649C",
+            "tokenForwarder": "0xD9BB37FfC33DF1D30e565BB2EBC40FE78A903a70",
+            "notePool": "0xB8620Ef46019952e6cb8926417C8C0a1A24b0516",
+            "poolForwarder": "0x39de51C7b546F74741040e1a1F39628a465d464C",
+            "underlying": "0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0xF0b2326B14106754458E5eBd5CcBb2a51274da7a",
+            "tokenForwarder": "0xA880225061c173A3247CFab97D4dadecf956fc30",
+            "notePool": "0xd47A41975527880C032fCF76400Bb2ED8a17338c",
+            "poolForwarder": "0x238411E0e62eFF2E854F5b21a20DEE0c7E82E16a",
+            "underlying": "0x1BFD67037B42Cf73acF2047067bd4F2C47D9BfD6"
+          }
+        ]
+      }
+    },
+    {
+      "key": "avalanche-c-chain",
+      "name": "Avalanche C-Chain",
+      "chainId": 43114,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "avax",
+        "avalanche",
+        "avalanche-c-chain",
+        "c-chain",
+        "avalanche c-chain"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Avalanche",
+        "erc7984": "Avalanche C-Chain"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x282340315eEbd60EeB49afa09b46b4CD81989E44",
+        "tokenImplementation": "0x0601eF21219D306fAF46dd16A17C947cEa324FBD",
+        "notePoolImplementation": "0xE7Bc1a2A2633A1fA4E361f98C4841Cc3c58B94CD",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+            "tokenForwarder": "0x59468b198b519F62F03038040A0D2733f15c8b59",
+            "notePool": "0xcbffB7aC1C98810dF16b484a305B321Aa1FFFA89",
+            "poolForwarder": "0x6707961c1627D3F12ed0A72efcA52b794b5Fd96b",
+            "underlying": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+            "tokenForwarder": "0x267EF576D3c9f27914383c81c7E7e382d41AE8D0",
+            "notePool": "0x0325B8454547C54B92D3a2ee0f6cdfB496A9799D",
+            "poolForwarder": "0x4479A9926F1f62bb04C77e3ebEf0b41F485cEf7b",
+            "underlying": "0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0xF239a4eC22ada60A8bbf486db0a1C9642e13D284",
+            "tokenForwarder": "0x1c5b1405aC2fdB38bef6D06884409a22178B4037",
+            "notePool": "0xA431506d6B562C5AbFdbD2F92A785b708A082A77",
+            "poolForwarder": "0x77343371F167E1CD349385be94626131Eb4F9625",
+            "underlying": "0x49D5c2BdFfac6CE2BFdB6640F4F80f226bc10bAB"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0xD3b184CA2B611E2dD5C6906b5BB4d96E26861E0A",
+            "tokenForwarder": "0x3251091cb56b72E1a6AbB00F7F4Bd0CF7FDCeeE4",
+            "notePool": "0x7749083d428fB178263F36fc0c6C11Ceb8C1b3aa",
+            "poolForwarder": "0x6Bdd5059AbBaEEf77E0F6e8ba61b3014bF434EB5",
+            "underlying": "0x50b7545627a5162F82A992c33b87aDc75187B218"
+          }
+        ]
+      }
+    },
+    {
+      "key": "celo",
+      "name": "Celo",
+      "chainId": 42220,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "celo"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Celo",
+        "erc7984": "Celo"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x0eFaE04db86854eEd788A68c3e2c699a5d5F4fC7",
+        "tokenImplementation": "0x21D623f04c074528E8B8ff134B502E942BBF42F1",
+        "notePoolImplementation": "0xa7fdb3DeC5054E1ad1D678F9e9E88d03F94DA8f8",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0xFB14fa884aCfD53add158DE976c75cACD4e416aC",
+            "tokenForwarder": "0xEcF2fb127b308E0Fb3AC92e70c42416A49def440",
+            "notePool": "0xC22C36d673f8A995D060179e43f291eD7f5b342b",
+            "poolForwarder": "0x560Dec8B21eEA3C7619284bB79DEAfbD94374C3c",
+            "underlying": "0xcebA9300f2b948710d2653dD7B07f33A8B32118C"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0x58B42c6eC5F51f36c2AA30551bB46f74Be347aCc",
+            "tokenForwarder": "0xb314ed9A779486ABF5fDCED045c20DCAE771cD2B",
+            "notePool": "0x39B163cD2d5f7851F41264F0527bBbB7a37D8a79",
+            "poolForwarder": "0x075eD2E2d48F7eB26De69C51177bb19F27Df1Fb7",
+            "underlying": "0x48065fbBE25f71C9282ddf5e1cD6D6A887483D5e"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0xda7defC9c197FbB5F0AFa8f02D6d0d43C4D50879",
+            "tokenForwarder": "0x23F6a21781f9555727280FFDcda3b061f2DC5485",
+            "notePool": "0xB67811E47230F8157A8cCB85Ab8C941E68Bc6dDD",
+            "poolForwarder": "0x1349086C9273a2A1160De46B820fcA239fE637b9",
+            "underlying": "0xD221812de1BD094f35587EE8E174B07B6167D9Af"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0x0038DB9c57F73FBFD0b7d92C7F3C448561A5a37d",
+            "tokenForwarder": "0x03b4a5195E4D974C07Af0141dBa4d556B41402Af",
+            "notePool": "0x5A871AE8580f8F03CAaE3F6C76a90Ab608f6AADb",
+            "poolForwarder": "0x406478cB827F8d4322bb78E998FdBfcD8e57E459",
+            "underlying": "0x8aC2901Dd8A1F17a1A4768A6bA4C3751e3995B2D"
+          },
+          {
+            "symbol": "G$",
+            "token": "0x9b58A8555F347E1815ad1Baebf7F7b45a27d9bc6",
+            "tokenForwarder": "0xAa5e21868506F2e3c28b55bA15060CECB7029F08",
+            "notePool": "0x5c8906570090A0C98ab56dC91Cb47Ce1cA18cbe5",
+            "poolForwarder": "0x142Bf9830f5eBD7caaba239944a7e12D374295b9",
+            "underlying": "0x62B8B11039FcfE5aB0C56E502b1C372A3d2a9c7A"
+          }
+        ]
+      }
+    },
+    {
+      "key": "robinhood-chain",
+      "name": "Robinhood Chain",
+      "chainId": 4663,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "robinhood",
+        "robinhood-chain",
+        "robinhood chain",
+        "hood"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Robinhood Chain",
+        "erc7984": "Robinhood Chain"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x282340315eEbd60EeB49afa09b46b4CD81989E44",
+        "tokenImplementation": "0x0601eF21219D306fAF46dd16A17C947cEa324FBD",
+        "notePoolImplementation": "0xE7Bc1a2A2633A1fA4E361f98C4841Cc3c58B94CD",
+        "tokens": [
+          {
+            "symbol": "USDG",
+            "token": "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+            "tokenForwarder": "0x59468b198b519F62F03038040A0D2733f15c8b59",
+            "notePool": "0xcbffB7aC1C98810dF16b484a305B321Aa1FFFA89",
+            "poolForwarder": "0x6707961c1627D3F12ed0A72efcA52b794b5Fd96b",
+            "underlying": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+            "tokenForwarder": "0x267EF576D3c9f27914383c81c7E7e382d41AE8D0",
+            "notePool": "0x0325B8454547C54B92D3a2ee0f6cdfB496A9799D",
+            "poolForwarder": "0x4479A9926F1f62bb04C77e3ebEf0b41F485cEf7b",
+            "underlying": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73"
+          },
+          {
+            "symbol": "cbBTC",
+            "token": "0xF239a4eC22ada60A8bbf486db0a1C9642e13D284",
+            "tokenForwarder": "0x1c5b1405aC2fdB38bef6D06884409a22178B4037",
+            "notePool": "0xA431506d6B562C5AbFdbD2F92A785b708A082A77",
+            "poolForwarder": "0x77343371F167E1CD349385be94626131Eb4F9625",
+            "underlying": "0xCEC185eB182c47d1bA1EFc84e6959e18cd620Be4"
+          }
+        ]
+      }
+    },
+    {
+      "key": "xdc-network",
+      "name": "XDC Network",
+      "chainId": 50,
+      "environment": "mainnet",
+      "proxy": "https://proxy.bubble.sodalabs.xyz",
+      "aliases": [
+        "xdc",
+        "xdc-network",
+        "xdc network",
+        "xinfin"
+      ],
+      "docsLabels": {
+        "contractAddresses": "XDC Network",
+        "erc7984": "XDC Network"
+      },
+      "hostContracts": {
+        "GCHandler": "0x5a86e46958A1DB4eb00c19B7CE0FD7ea3801c960",
+        "GCACL": "0x6d367E9D7e160a38dd593D1D41Eb3c9D4f8930a6",
+        "GCVerifier": "0xfAF57a0BD933ac1a30f156a712bfE52e4436ea8E"
+      },
+      "erc7984": {
+        "factory": "0x282340315eEbd60EeB49afa09b46b4CD81989E44",
+        "tokenImplementation": "0x0601eF21219D306fAF46dd16A17C947cEa324FBD",
+        "notePoolImplementation": "0xE7Bc1a2A2633A1fA4E361f98C4841Cc3c58B94CD",
+        "tokens": [
+          {
+            "symbol": "USDC",
+            "token": "0x82b9CEb1962A9D2E5c3ae0b5c77Daa3cd20227d9",
+            "tokenForwarder": "0x59468b198b519F62F03038040A0D2733f15c8b59",
+            "notePool": "0xcbffB7aC1C98810dF16b484a305B321Aa1FFFA89",
+            "poolForwarder": "0x6707961c1627D3F12ed0A72efcA52b794b5Fd96b",
+            "underlying": "0xfA2958CB79b0491CC627c1557F441eF849Ca8eb1"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0xB48A192f6EEde2E29FEd975f34C1DeBA94Fe9Ea6",
+            "tokenForwarder": "0x267EF576D3c9f27914383c81c7E7e382d41AE8D0",
+            "notePool": "0x0325B8454547C54B92D3a2ee0f6cdfB496A9799D",
+            "poolForwarder": "0x4479A9926F1f62bb04C77e3ebEf0b41F485cEf7b",
+            "underlying": "0xcdA5b77E2E2268D9E09c874c1b9A4c3F07b37555"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0xF239a4eC22ada60A8bbf486db0a1C9642e13D284",
+            "tokenForwarder": "0x1c5b1405aC2fdB38bef6D06884409a22178B4037",
+            "notePool": "0xA431506d6B562C5AbFdbD2F92A785b708A082A77",
+            "poolForwarder": "0x77343371F167E1CD349385be94626131Eb4F9625",
+            "underlying": "0xa7348290de5cf01772479c48D50dec791c3fC212"
+          },
+          {
+            "symbol": "WXDC",
+            "token": "0xaf0Ed9f73c0fCff0DD2771B11625098cc28D11b9",
+            "tokenForwarder": "0x3B90f4D7E9c4d6c428e57142fE1721646a1a9591",
+            "notePool": "0x061d0a4F9008661D6f531aAE47bb37f51F950476",
+            "poolForwarder": "0x71608CAb8B203a034F70f671d05Eb2172AE1a144",
+            "underlying": "0x951857744785E80e2De051c32EE7b25f9c458C42"
+          }
+        ]
+      }
+    },
+    {
+      "key": "ethereum-sepolia",
+      "name": "Ethereum Sepolia",
+      "chainId": 11155111,
+      "environment": "testnet",
+      "proxy": "https://proxy.testnet.bubble.sodalabs.xyz",
+      "aliases": [
+        "sepolia",
+        "ethereum-sepolia",
+        "eth-sepolia",
+        "ethereum sepolia"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Sepolia",
+        "erc7984": "Ethereum Sepolia"
+      },
+      "hostContracts": {
+        "GCHandler": "0xC2Aa72578ae69092D60C9Cd8e2DFC8D5FEE3dF15",
+        "GCACL": "0x042bb9e9F4b6503D63E6b56b39114A634cd60a6b",
+        "GCVerifier": "0x61C0D5211F85Db7367fb18bB3D0D94a0f6b8E578"
+      },
+      "erc7984": {
+        "factory": "0xF9DD8dBF9FC8E9E1B06e018a3B13C860bFD86c1D",
+        "tokenImplementation": "0xF4462af4adfFF575a45212bfCAD55a1434e79930",
+        "notePoolImplementation": "0xEca8bCC420a274FB5bEB0e3Ca8016ECdB4A91414",
+        "tokens": [
+          {
+            "symbol": "Test USDC",
+            "token": "0xE81b5dB42c552d9a0330EF591ABE3D6d63f47Df6",
+            "tokenForwarder": "0x797eAa6fe47d3491D1343Ced7fa008eCa5Ab75e6",
+            "notePool": "0xa7069298069baC99f829D14D5E83F838f586A10a",
+            "poolForwarder": "0xdad6B7be0C4A0A0806cf678B1f954e52039AC696",
+            "underlying": "0x423887F092D271F305206eae21662cb8Fcd4E5eF"
+          },
+          {
+            "symbol": "USDC",
+            "token": "0xe59348Ff6EbC4099E17cc11D3CA7c929DE7bdC0b",
+            "tokenForwarder": "0xa716DDf52124fC50d7c21c71fc96FFB56423dfFf",
+            "notePool": "0x69A8D1A50040D74B33C2aA55C6199FFC15e1A548",
+            "poolForwarder": "0xf06E4EF1F665CBDCf6Da8CAC6D71AAf92F6e1A51",
+            "underlying": "0xddc5C96c1C2dD3cb8d9AeBA01fd2213c1331Ae70"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0x956de47Eaf74902aEcCE899fc7fE4ab90bae8Dc6",
+            "tokenForwarder": "0x1b30cecd562930d1f9C147230ae4570660f50923",
+            "notePool": "0xec75c6969de2681d9Da384052A7D8F89D0d70076",
+            "poolForwarder": "0x6E1d9e2dF0859Cdd0d224C5c709aa7b052958A7e",
+            "underlying": "0x3Ad87aE02379106bED6Ce13b8C268BF9bf2B402d"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0x17E95359355100d6f3698E2E73bbCF9B0A750D85",
+            "tokenForwarder": "0xaE6855B408F7fCA1d0fE68a0E72B8DaD49296BdB",
+            "notePool": "0xdB7b45886Dd2095c2f05847e6De331aEe01263A1",
+            "poolForwarder": "0x6ad1F6673842b22C5A3935a89346453024DB9fA9",
+            "underlying": "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0xD72ca49EF560532a9Dfbadf2B597E86A9875cE8c",
+            "tokenForwarder": "0x64b06AdE30cDD84DAe16250D44d113C0b51146Ab",
+            "notePool": "0x0450bEa1FDd8b0913a8Eed0e788983f5D4262ff5",
+            "poolForwarder": "0x86CC3B74ED60D347BE7c5c1780594f4385AF8E6b",
+            "underlying": "0x761708529C23AD3327052ea0Be7AB29385d661dF"
+          },
+          {
+            "symbol": "tGBP",
+            "token": "0x61E4E0920dd463b65483a29cD22f8E7820071Db0",
+            "tokenForwarder": "0x68Aded51A216fa062907bA60272Ec696372C0B2b",
+            "notePool": "0xF766d35bf613B37f5C1a096fAbb93Dd78f044E52",
+            "poolForwarder": "0xAd7a32e793b555E75F5f430Ec4B627a564a46063",
+            "underlying": "0x0751054d2e374Be5eD02a37E6fA65d47c7Be3D27"
+          },
+          {
+            "symbol": "SODA",
+            "token": "0xEC0502f3c981a8f9267205AFbB037630e43CC731",
+            "tokenForwarder": "0x83af7f03f505E567E54223693A5930dcd2A4516C",
+            "notePool": "0x89AaBB204fFcC36eabA85d3e8D03a369Ea7572f7",
+            "poolForwarder": "0x33e175AfA647dDE4CD12B7d20a739723248dB627",
+            "underlying": "0x3c5FACB43B7C2Dc0Ec817831CCfD2Bd40c0C905D"
+          }
+        ]
+      }
+    },
+    {
+      "key": "arbitrum-sepolia",
+      "name": "Arbitrum Sepolia",
+      "chainId": 421614,
+      "environment": "testnet",
+      "proxy": "https://proxy.testnet.bubble.sodalabs.xyz",
+      "aliases": [
+        "arbitrum-sepolia",
+        "arb-sepolia",
+        "arbitrum sepolia",
+        "arb sepolia"
+      ],
+      "docsLabels": {
+        "contractAddresses": "Arbitrum Sepolia",
+        "erc7984": "Arbitrum Sepolia"
+      },
+      "hostContracts": {
+        "GCHandler": "0xaf4be7A9B141c017f0C0A8226e4417392d4a50CE",
+        "GCACL": "0x151D20043d86d406428bAc0021a74CB00eDD0166",
+        "GCVerifier": "0x7cF497aAb98C3f37300169187FA43C7fD5584Ff0"
+      },
+      "erc7984": {
+        "factory": "0x4B177BcDc3065Bc913b9dfA6aF18F88C67B702e8",
+        "tokenImplementation": "0x5B09A5b8CDbe5339A0D469C61B37679232f02E59",
+        "notePoolImplementation": "0xF99e98B3e75D00EE100E83a8baa68582417Aaf38",
+        "tokens": [
+          {
+            "symbol": "Test USDC",
+            "token": "0x685f4777d4619081a86eeBB9b9C69a24F53EddC9",
+            "tokenForwarder": "0x7E4A6237192a1B43F3c54E608D948045D9E42F84",
+            "notePool": "0xB07BB57D295Cc8297DF117a15D9CCd60420aaCA0",
+            "poolForwarder": "0xe73EF4C4676283A2FB48D8caeB8a92E78Bfb3c7F",
+            "underlying": "0x4Ed6d719D16C157F90331dd438F70C9119056876"
+          },
+          {
+            "symbol": "USDC",
+            "token": "0xfDb6A7EF65CE16081E02cecd2Bb7223d3C0e5Bf2",
+            "tokenForwarder": "0x6080B46be710C157427b69b8F6112Fd216EE5704",
+            "notePool": "0x85990a8E66F34Bf36ABA9da3E41EB6059f624da7",
+            "poolForwarder": "0x29Af26b14d63E4D82917aFc719EdCCb3Da1aCDC5",
+            "underlying": "0x348C2264d48F784657d1B3Fe97b1292B9C628c52"
+          },
+          {
+            "symbol": "USDT",
+            "token": "0x20A23b97D36f6f0cBb7A530E892FC5d8a645C19A",
+            "tokenForwarder": "0x6713D5734F71b24fE43bE56d8a1417B6A9c31fAc",
+            "notePool": "0x4a7A5CCBBcAF9D7fc8a21d8492B2355bEDBaCCBE",
+            "poolForwarder": "0x0a7bC814E01e6f48758bC323748bA36DBcAaFFa0",
+            "underlying": "0x7f12C47209C4918f31a0408Fb805d5660E42581d"
+          },
+          {
+            "symbol": "WETH",
+            "token": "0xF6c2a5C3A9993D0639C4fd86F4C89e4c12c5c25e",
+            "tokenForwarder": "0xE9769C092809079360f6837387AAD3C59494955e",
+            "notePool": "0x54E0c516fC35c34032A58Df21D054A99C568a27B",
+            "poolForwarder": "0x1815d5bc1a92908e71D9754Fb86E18845aefE332",
+            "underlying": "0x980B62Da83eFf3D4576C647993b0c1D7faf17c73"
+          },
+          {
+            "symbol": "WBTC",
+            "token": "0x6367D82D3f13242e79C73933382fDCE79eC8081E",
+            "tokenForwarder": "0x03356597dEa52B974e8A6f3c9938c47560422f30",
+            "notePool": "0xf6EFfD6Eb0593290c5e939Be7dd173Fa528fCf69",
+            "poolForwarder": "0x95951Be4d6B24FDF0c2a28AC5Cb220F7AaD48CA7",
+            "underlying": "0x14E9C435aC1CB53f478f2A62247Fce68a5ADDBBB"
+          },
+          {
+            "symbol": "tGBP",
+            "token": "0x731A88F3b78146b0B5e534Ad6520Ad998eaeFcAe",
+            "tokenForwarder": "0x89C9C62fEb9B83C3E2718C31D74EE25d0feb567E",
+            "notePool": "0x754692090117a667b7C792DdcE26AEF0eE1F3120",
+            "poolForwarder": "0x00003Fc7229ac29F3Dc31bB54cEFebF57d7e89D5",
+            "underlying": "0x0c173716e558690867D43a04D964eF501Cea587E"
+          },
+          {
+            "symbol": "SODA",
+            "token": "0xad7E4f680557639b7287031b2b257bAe9C51F5A1",
+            "tokenForwarder": "0x96b85413fFb05dCC6D22f33E8fF2cd0b2e78aA9B",
+            "notePool": "0x40D316FcBf26D0B0AFd63eD52821C11851677680",
+            "poolForwarder": "0xFD307aade9Fa385c0aC8Dd34DAeC964cb4b499c9",
+            "underlying": "0x53Be0b1E3a37fc513fE44f59c34Fb19273B63409"
+          }
+        ]
+      }
+    }
+  ]
+}

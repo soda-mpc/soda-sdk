@@ -1,0 +1,50 @@
+{
+  "name": "@sodalabs/mcp-server",
+  "version": "0.1.0",
+  "mcpName": "io.github.soda-mpc/soda-mcp",
+  "description": "Read-only MCP server for Soda Labs Bubble documentation, supported chains, ERC-7984 confidential tokens, contract addresses, and integration guides.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "soda-mcp": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist/index.js",
+    "dist/src/",
+    "!dist/test/",
+    "!**/*.test.js",
+    "data/docs-index.json",
+    "data/contracts.json",
+    "README.md",
+    "server.json"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/soda-mpc/soda-sdk.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://docs.sodalabs.xyz",
+  "keywords": ["mcp", "model-context-protocol", "soda-labs", "bubble", "erc-7984", "confidential-tokens", "mpc"],
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "prepack": "npm run build",
+    "build:index": "node scripts/build-docs-index.mjs",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "smoke": "npm run build && node scripts/smoke-stdio.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^18.19.0",
+    "typescript": "^5.9.0"
+  }
+}
