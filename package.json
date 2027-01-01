@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "Client-side AES and RSA encryption, ECDSA signing, and signed gcEVM InputText preparation for Soda Labs.",
+  "description": "Client-side single-block, unauthenticated AES-128 and RSA encryption, ECDSA signing, and signed gcEVM InputText preparation for Soda Labs.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

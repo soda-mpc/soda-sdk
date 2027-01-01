@@ -33,6 +33,8 @@ The SDK provides the following functionalities:
 
 * AES encryption scheme:
 
+    This is single-block AES-128 (values of up to 16 bytes) with no authentication tag (unauthenticated).
+
     * Generate AES key
     * Encrypt
     * Decrypt
