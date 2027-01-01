@@ -1,7 +1,7 @@
 {
   "name": "gcevm-sdk",
   "version": "0.0.5",
-  "description": "This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalities used for working with sodalabs blockchain.",
+  "description": "Client-side single-block, unauthenticated AES-128 and RSA encryption, ECDSA signing, and signed gcEVM InputText preparation for Soda Labs.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -47,14 +47,14 @@
   "license": "MIT",
   "keywords": [
     "sodalabs",
-    "mpc",
     "gcEVM",
-    "garbled circuits",
     "sdk",
     "aes",
     "rsa",
     "ecdsa",
     "encryption",
-    "blockchain"
-  ]
+    "blockchain",
+    "soda-labs"
+  ],
+  "homepage": "https://github.com/soda-mpc/soda-sdk#readme"
 }

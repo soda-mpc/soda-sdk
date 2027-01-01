@@ -1,11 +1,16 @@
-# Soda-sdk
+# Soda Labs client SDK
 
-This SDK provides functionalities for AES and RSA encryption schemes, ECDSA signature scheme and some functionalties used for working with the gcEVM interfaces.
-The SDK provides all functionalities in three common widely used languages - Golang, Python and JavaScript.
+The npm package is `gcevm-sdk`. The GitHub repository is `soda-mpc/soda-sdk`.
+
+This SDK provides client-side AES-128 (FIPS 197) encryption of single values of up to 16 bytes (one block, with a fresh random nonce returned alongside the ciphertext; no authentication tag) and RSA encryption and ECDSA signing in Go, Python, and JavaScript/TypeScript, plus preparation of signed gcEVM encrypted inputs (InputText) in Python and JavaScript/TypeScript; the Go code signs and verifies InputText. A signed gcEVM InputText is a ciphertext plus a signature over sender, contract, function selector and ciphertext (`prepareIT` returns `{ ctInt, signature }`). For values of up to 256 bits, TypeScript/JavaScript exports `prepareIT256` and Python has `prepare_IT_256`; these prepare a signed gcEVM InputText by encrypting two 16-byte blocks separately with AES-128 (Go has no such helper, and the single-block `encrypt()` function itself is still limited to 16 bytes). Bubble encrypted inputs have a different shape (no signature) and are prepared by `soda-bubble-sdk`, which is built from the `bubble` branch of this repository. The npm package, built from the TypeScript sources, exports client crypto and input helpers, such as `encrypt`, `decrypt`, `generateAesKey`, `generateRSAKeyPair`, `encryptRSA`, `decryptRSA`, `generateECDSAPrivateKey`, `signIT` and `prepareIT`; Python exposes equivalents under its own names, such as `prepare_IT`. It does not include wrap, unwrap, token or ERC-7984 contract APIs.
+
+About Bubble: Bubble by Soda Labs supports confidential on-chain transfers, where amounts and balances are encrypted and account addresses and contract calls remain public. The ERC-7984 confidential token contracts are in [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens). Bubble's MPC layer uses garbled-circuit multi-party computation (GC-MPC) with standard AES; that describes the network's computation, not this SDK's single-block `encrypt()` helper.
+
+- **Docs:** [docs.sodalabs.xyz](https://docs.sodalabs.xyz) | **Website:** [sodalabs.xyz](https://www.sodalabs.xyz) | **ERC-7984 contracts:** [soda-mpc/confidential-tokens](https://github.com/soda-mpc/confidential-tokens)
 
 ## Table of Contents
 
-- [Available functionalitioes](#available-functionalities)
+- [Available functionalities](#available-functionalities)
 - [Installation](#installation)
 - [Golang](#golang)
     - [Prerequisites](#prerequisites)
@@ -24,9 +29,13 @@ The SDK provides all functionalities in three common widely used languages - Gol
 
 ## Available functionalities
 
-The SDK support provide the following functionalities:
+The SDK provides the following functionalities:
 
 * AES encryption scheme:
+
+    This is single-block AES-128 (values of up to 16 bytes) with no authentication tag (unauthenticated).
+
+    Go exception: the Go `Encrypt` function (`golang_cli/crypto/crypto.go`) does not enforce the AES-128 key size or the 16-byte plaintext limit. It passes the key directly to `aes.NewCipher`, which accepts 16-byte, 24-byte and 32-byte keys (AES-128, AES-192 and AES-256), so a 24-byte or 32-byte key is used as given with no error; the Go example below does this, passing the 32-byte ECDSA private key to `Encrypt`, which therefore runs AES-256. A plaintext longer than 16 bytes is first left-padded with zeros to a multiple of 16 bytes (if it is not one already), and only the first 16 bytes of the padded value are encrypted; the rest is silently lost and no error is returned (for example, only the first 4 bytes of a 20-byte plaintext are encrypted). The 16-byte AES-128 key is the supported format: it is the only size the Python and TypeScript `encrypt` functions accept, and the only size the Go `GenerateAESKey`, `LoadAESKey` and `WriteAESKey` helpers produce or accept. Callers must pass a 16-byte AES-128 key and a plaintext of 1 to 16 bytes. An empty plaintext makes Go's `Encrypt` panic, for example when encrypting 0 via `big.Int.Bytes()`, which returns an empty slice for zero. Use `big.Int.FillBytes` with a 16-byte buffer instead; note that `FillBytes` itself panics if the value does not fit in 16 bytes, and it encodes the absolute value, so a negative value loses its sign.
 
     * Generate AES key
     * Encrypt
@@ -67,14 +76,14 @@ The SDK support provide the following functionalities:
 
         It verify the signature against the received data
 
-    * Prepare InputText function
+    * Prepare InputText function (Available only in Python and JavaScript/TypeScript)
 
         This function gets:
         - plaintext 
         - AES key 
         - sender address
         - contract address
-        - function signature (as string in go and python case, or hashed in js case)
+        - function signature (as string in the Python case, or hashed in the JavaScript case)
         - ECDSA private key.
 
         It encrypt the plaintext using the AES key to get the ciphertext, then sign the concatination of the addresses, hashed function signature and ciphertext using the ECDSA private key.
