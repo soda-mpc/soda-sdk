@@ -58,14 +58,14 @@ The SDK supports the following functionalities:
 
         It verify the signature against the received data
 
-    * Prepare InputText function
+    * Prepare InputText function (Available only in Python and JavaScript/TypeScript)
 
         This function gets:
         - plaintext 
         - AES key 
         - sender address
         - contract address
-        - function signature (as string in go and python case, or hashed in js case)
+        - function signature (as string in the Python case, or hashed in the JavaScript case)
         - ECDSA private key.
 
         It encrypt the plaintext using the AES key to get the ciphertext, then sign the concatination of the addresses, hashed function signature and ciphertext using the ECDSA private key.
