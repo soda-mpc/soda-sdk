@@ -35,7 +35,7 @@ The SDK provides the following functionalities:
 
     This is single-block AES-128 (values of up to 16 bytes) with no authentication tag (unauthenticated).
 
-    Go exception: the Go `Encrypt` function (`golang_cli/crypto/crypto.go`) does not enforce the AES-128 key size or the 16-byte plaintext limit. It passes the key directly to `aes.NewCipher`, which also accepts 24-byte and 32-byte keys, and for a plaintext longer than 16 bytes it encrypts only the first 16 bytes and returns no error, silently losing the rest. Callers must pass a 16-byte AES-128 key, and only plaintexts of up to 16 bytes are supported.
+    Go exception: the Go `Encrypt` function (`golang_cli/crypto/crypto.go`) does not enforce the AES-128 key size or the 16-byte plaintext limit. It passes the key directly to `aes.NewCipher`, which accepts 16-byte, 24-byte and 32-byte keys (AES-128, AES-192 and AES-256), so a 24-byte or 32-byte key is used as given with no error; the Go example below does this, passing the 32-byte ECDSA private key to `Encrypt`, which therefore runs AES-256. A plaintext longer than 16 bytes is first left-padded with zeros to a multiple of 16 bytes (if it is not one already), and only the first 16 bytes of the padded value are encrypted; the rest is silently lost and no error is returned (for example, only the first 4 bytes of a 20-byte plaintext are encrypted). The 16-byte AES-128 key is the supported format: it is the only size the Python and TypeScript `encrypt` functions accept, and the only size the Go `GenerateAESKey`, `LoadAESKey` and `WriteAESKey` helpers produce or accept. Callers must pass a 16-byte AES-128 key and keep plaintexts to 16 bytes or less.
 
     * Generate AES key
     * Encrypt
